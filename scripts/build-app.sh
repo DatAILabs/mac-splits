@@ -9,10 +9,10 @@ cd "$(dirname "$0")/.."
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)/Splits"
 
-# Where the app looks for updates, and the public half of the key that signs them. The private half
-# lives in the maintainer's keychain (Sparkle's generate_keys); only a release signed with it is accepted.
+# Where the app looks for updates, and the public half of the key that signs them. The private half is a
+# secret of the release workflow (.github/workflows/release.yml); only a release signed with it is accepted.
 FEED_URL="https://github.com/datailabs/mac-splits/releases/latest/download/appcast.xml"
-UPDATE_PUBLIC_KEY="/FKys7Sf9MitF/ZrcBO+lvytlfyigLxpphtBMYS9b/o="
+UPDATE_PUBLIC_KEY="gAJivzw9jgfycNidgSc9bdimiyluHkEKhvMO1pyLZ3s="
 VERSION="$(tr -d '[:space:]' < VERSION)"
 # The commits made before the history was restarted for publishing, so every build number stays above those of the
 # releases made from it (0.4.1 was 388).
