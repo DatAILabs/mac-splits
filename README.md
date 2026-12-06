@@ -36,7 +36,7 @@ Requires macOS 26 or later.
 
 ### From a release
 
-Download `Splits-<version>.zip` from the [latest release](https://github.com/datailabs/mac-splits/releases/latest), unzip it, move Splits to /Applications and open it. Releases are signed with a Developer ID certificate and notarised by Apple, so macOS only asks once whether to open an app downloaded from the internet.
+Download `Splits-<version>.dmg` from the [latest release](https://github.com/datailabs/mac-splits/releases/latest), open it, drag Splits into Applications and open it from there. Releases are signed with a Developer ID certificate and notarised by Apple, so macOS only asks once whether to open an app downloaded from the internet. The `.zip` beside the disk image is the file installed copies update from.
 
 ### From source
 
