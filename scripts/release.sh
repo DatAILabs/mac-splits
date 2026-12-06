@@ -2,9 +2,10 @@
 # Cuts a release of Splits: builds the app with a Developer ID signature, has Apple notarise it, staples
 # the ticket, zips it, signs the zip with the update key, and writes the appcast that installed copies read.
 # Before anything is published it checks the zip's update signature against the public key built into the
-# app. Prints what it made; with --publish it also creates a GitHub release, tagged with the version, holding
-# the zip and appcast, which is what installed copies update from. Without --publish nothing goes to GitHub,
-# but the app is still sent to Apple's notary service.
+# app. It then makes the disk image people download (scripts/make-dmg.sh), which Apple notarises too. Prints
+# what it made; with --publish it also creates a GitHub release, tagged with the version, holding the disk
+# image, the zip and the appcast: installed copies update from the zip. Without --publish nothing goes to
+# GitHub, but the app and the disk image are still sent to Apple's notary service.
 #
 # Needs: a "Developer ID Application" certificate in a keychain (Apple Developer Program), the notary
 # credentials, the update key, and for --publish the GitHub CLI signed in. Bump VERSION first.
@@ -146,9 +147,14 @@ if [[ -z "$SIGNATURE" ]] || ! swift scripts/verify-update-signature.swift "$APP_
 fi
 echo "Made $ZIP and $OUT/appcast.xml for $TAG; the update signature matches the app's key."
 
+# The disk image is made after the appcast: generate_appcast reads every archive in its folder, and installed
+# copies are to update from the zip alone.
+DMG="$OUT/Splits-$VERSION.dmg"
+scripts/make-dmg.sh build/Splits.app "$DMG" "${NOTARY_AUTH[@]}"
+
 if [[ "$publish" == true ]]; then
     # The release creates the tag at this commit, so a failed upload leaves no tag behind to block a rerun.
-    gh release create "$TAG" "$ZIP" "$OUT/appcast.xml" -R "$REPO" --target "$(git rev-parse HEAD)" \
+    gh release create "$TAG" "$DMG" "$ZIP" "$OUT/appcast.xml" -R "$REPO" --target "$(git rev-parse HEAD)" \
         --title "Splits $VERSION" --generate-notes
     echo "Published $TAG."
 else

@@ -1,6 +1,7 @@
 # Cuts a release from main on a GitHub-hosted Mac: scripts/release.sh --publish, which builds and signs Splits with
-# the Developer ID certificate, has Apple notarise it, signs the zip with the update key, and publishes the zip and
-# appcast as a GitHub release tagged with VERSION. Started by hand only (Actions, Release, Run workflow); unless
+# the Developer ID certificate, has Apple notarise it, signs the zip with the update key, makes the notarised disk
+# image people download, and publishes the disk image, zip and appcast as a GitHub release tagged with VERSION.
+# Started by hand only (Actions, Release, Run workflow); unless
 # "publish" is ticked it is a dry run, which still builds, notarises and checks everything but publishes nothing.
 # The certificate and keys are secrets of the "release" environment, which only main may use.
 name: Release
@@ -23,8 +24,9 @@ concurrency:
 jobs:
   release:
     runs-on: macos-26
-    # Apple's notary service can take up to the hour release.sh waits for it.
-    timeout-minutes: 90
+    # Apple's notary service can take up to the hour release.sh waits for it, once for the app and once for the
+    # disk image.
+    timeout-minutes: 150
     environment: release
     steps:
       # Pinned to the commit of release v7.0.1. The whole history is fetched: the build number counts commits. The
