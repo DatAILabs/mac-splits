@@ -9,8 +9,9 @@ cd "$(dirname "$0")/.."
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)/Splits"
 
-# Where the app looks for updates, and the public half of the key that signs them. The private half is a
-# secret of the release workflow (.github/workflows/release.yml); only a release signed with it is accepted.
+# Where the app looks for updates, and the public half of the key that signs them. The private half is the
+# release workflow's SPARKLE_PRIVATE_KEY secret (.github/workflows/release.yml), and a release cut on a Mac needs
+# it in the login keychain; only a release signed with it is accepted.
 FEED_URL="https://github.com/datailabs/mac-splits/releases/latest/download/appcast.xml"
 UPDATE_PUBLIC_KEY="gAJivzw9jgfycNidgSc9bdimiyluHkEKhvMO1pyLZ3s="
 VERSION="$(tr -d '[:space:]' < VERSION)"

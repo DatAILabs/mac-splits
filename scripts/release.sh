@@ -1,9 +1,10 @@
 #!/bin/bash
 # Cuts a release of Splits: builds the app with a Developer ID signature, has Apple notarise it, staples
 # the ticket, zips it, signs the zip with the update key, and writes the appcast that installed copies read.
-# Prints what it made; with --publish it also tags the version and uploads the zip and appcast to a GitHub
-# release, which is what installed copies update from. Without --publish nothing goes to GitHub, but the
-# app is still sent to Apple's notary service.
+# Before anything is published it checks the zip's update signature against the public key built into the
+# app. Prints what it made; with --publish it also creates a GitHub release, tagged with the version, holding
+# the zip and appcast, which is what installed copies update from. Without --publish nothing goes to GitHub,
+# but the app is still sent to Apple's notary service.
 #
 # Needs: a "Developer ID Application" certificate in a keychain (Apple Developer Program), the notary
 # credentials, the update key, and for --publish the GitHub CLI signed in. Bump VERSION first.
@@ -13,11 +14,15 @@
 # NOTARY_ISSUER_ID, and SPARKLE_KEY_FILE (the private update key as Sparkle's generate_keys -x writes it).
 # Without them it reads the notary credentials from the keychain profile below (xcrun notarytool
 # store-credentials splits-notary --key <key.p8> --key-id <id> --issuer <issuer>) and the update key from
-# the login keychain.
+# the login keychain, which must hold the key whose public half build-app.sh carries (import it once with
+# Sparkle's generate_keys -f <private key file>).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SPARKLE_VERSION="2.10.1"   # keep equal to the version pinned in Package.swift
+# GitHub's SHA-256 of that release's Sparkle-2.10.1.tar.xz. Its tools are handed the private update key, so a
+# download that differs is never unpacked. Change it together with SPARKLE_VERSION.
+SPARKLE_SHA256="1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27"
 TOOLS="build/sparkle-tools"
 OUT="build/release"
 REPO="datailabs/mac-splits"
@@ -77,6 +82,11 @@ fi
 if [[ ! -x "$TOOLS/bin/sign_update" ]]; then
     mkdir -p "$TOOLS"
     gh release download "$SPARKLE_VERSION" -R sparkle-project/Sparkle -p "Sparkle-$SPARKLE_VERSION.tar.xz" -D "$TOOLS" --clobber
+    if ! echo "$SPARKLE_SHA256  $TOOLS/Sparkle-$SPARKLE_VERSION.tar.xz" | shasum -a 256 -c - >/dev/null; then
+        echo "Sparkle-$SPARKLE_VERSION.tar.xz does not match its pinned SHA-256; not unpacking it." >&2
+        rm -f "$TOOLS/Sparkle-$SPARKLE_VERSION.tar.xz"
+        exit 1
+    fi
     tar -xf "$TOOLS/Sparkle-$SPARKLE_VERSION.tar.xz" -C "$TOOLS"
 fi
 
@@ -124,12 +134,22 @@ rm -rf "$OUT/notary"
 # (The empty-array form keeps macOS's bash 3.2 from calling UPDATE_KEY unbound when it holds nothing.)
 TZ=UTC "$TOOLS/bin/generate_appcast" ${UPDATE_KEY[@]+"${UPDATE_KEY[@]}"} \
     --download-url-prefix "https://github.com/$REPO/releases/download/$TAG/" "$OUT"
-echo "Made $ZIP and $OUT/appcast.xml for $TAG."
+
+# Installed copies accept an update only if its signature matches the public key built into them, so the zip's
+# signature is checked against the key in the app just built: a release signed with any other key stops here.
+SIGNATURE="$(sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' "$OUT/appcast.xml" | head -1)"
+APP_KEY="$(plutil -extract SUPublicEDKey raw -o - build/Splits.app/Contents/Info.plist)"
+if [[ -z "$SIGNATURE" ]] || ! swift scripts/verify-update-signature.swift "$APP_KEY" "$SIGNATURE" "$ZIP"; then
+    echo "The zip's update signature does not match the public key built into the app ($APP_KEY)." >&2
+    echo "The update key used is not the one build-app.sh names; nothing was published." >&2
+    exit 1
+fi
+echo "Made $ZIP and $OUT/appcast.xml for $TAG; the update signature matches the app's key."
 
 if [[ "$publish" == true ]]; then
-    git tag "$TAG"
-    git push --quiet origin "$TAG"
-    gh release create "$TAG" "$ZIP" "$OUT/appcast.xml" -R "$REPO" --title "Splits $VERSION" --generate-notes
+    # The release creates the tag at this commit, so a failed upload leaves no tag behind to block a rerun.
+    gh release create "$TAG" "$ZIP" "$OUT/appcast.xml" -R "$REPO" --target "$(git rev-parse HEAD)" \
+        --title "Splits $VERSION" --generate-notes
     echo "Published $TAG."
 else
     echo "Dry run: nothing tagged or uploaded to GitHub. Run with --publish to release."

@@ -1,11 +1,17 @@
 # Cuts a release from main on a GitHub-hosted Mac: scripts/release.sh --publish, which builds and signs Splits with
 # the Developer ID certificate, has Apple notarise it, signs the zip with the update key, and publishes the zip and
-# appcast as a GitHub release tagged with VERSION. Started by hand only (Actions, Release, Run workflow). The
-# certificate and keys are secrets of the "release" environment, which only main may use.
+# appcast as a GitHub release tagged with VERSION. Started by hand only (Actions, Release, Run workflow); unless
+# "publish" is ticked it is a dry run, which still builds, notarises and checks everything but publishes nothing.
+# The certificate and keys are secrets of the "release" environment, which only main may use.
 name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release (otherwise a dry run that publishes nothing)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -21,10 +27,12 @@ jobs:
     timeout-minutes: 90
     environment: release
     steps:
-      # Pinned to the commit of release v7.0.1. The whole history is fetched: the build number counts commits.
+      # Pinned to the commit of release v7.0.1. The whole history is fetched: the build number counts commits. The
+      # token is not kept in the checkout: nothing pushes with git, and the build tools have no need to read it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Put the signing certificate in a keychain of its own
         env:
           DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
@@ -52,19 +60,23 @@ jobs:
           NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
+          set -euo pipefail
+          # Found here rather than after an hour of notarisation.
+          [[ -n "$NOTARY_KEY" ]] || { echo "The NOTARY_KEY secret is empty." >&2; exit 1; }
+          [[ -n "$SPARKLE_PRIVATE_KEY" ]] || { echo "The SPARKLE_PRIVATE_KEY secret is empty." >&2; exit 1; }
           umask 077
           printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/notary-key.p8"
           printf '%s' "$SPARKLE_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle-key.txt"
-      - name: Cut the release
+      - name: Cut the release, or with publish unticked, everything short of publishing it
         env:
           GH_TOKEN: ${{ github.token }}
           NOTARY_KEY_FILE: ${{ runner.temp }}/notary-key.p8
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
           SPARKLE_KEY_FILE: ${{ runner.temp }}/sparkle-key.txt
-        run: scripts/release.sh --publish
+        run: scripts/release.sh ${{ inputs.publish && '--publish' || '' }}
       - name: Remove the keys and the keychain
         if: always()
         run: |
-          rm -f "$RUNNER_TEMP/notary-key.p8" "$RUNNER_TEMP/sparkle-key.txt"
+          rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/notary-key.p8" "$RUNNER_TEMP/sparkle-key.txt"
           security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
