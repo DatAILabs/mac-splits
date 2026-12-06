@@ -14,7 +14,10 @@ BIN="$(swift build -c release --show-bin-path)/Splits"
 FEED_URL="https://github.com/datailabs/mac-splits/releases/latest/download/appcast.xml"
 UPDATE_PUBLIC_KEY="/FKys7Sf9MitF/ZrcBO+lvytlfyigLxpphtBMYS9b/o="
 VERSION="$(tr -d '[:space:]' < VERSION)"
-BUILD_NUMBER="$(git rev-list --count HEAD)"
+# The commits made before the history was restarted for publishing, so every build number stays above those of the
+# releases made from it (0.4.1 was 388).
+EARLIER_COMMITS=432
+BUILD_NUMBER="$(( $(git rev-list --count HEAD) + EARLIER_COMMITS ))"
 # Named in the recording's header, so a recording says which code it came from.
 COMMIT="$(git rev-parse --short HEAD)$([ -n "$(git status --porcelain)" ] && echo -dirty || true)"
 
