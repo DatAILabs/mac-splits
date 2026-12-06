@@ -658,9 +658,16 @@ enum SelfTest {
             r.expect(MachineState.describe(uptime: 6 * 3600 + 4 * 60) == "6 h 4 min", "under a day")
             r.expect(MachineState.headerLine(uptime: 3600).hasPrefix("Mac: ") && MachineState.headerLine(uptime: 3600).hasSuffix("up 1 h 0 min"), "and the line says it")
             r.expect(MachineState.headerLine(uptime: nil).hasSuffix("up unknown"), "or that it could not tell")
-            // The awake time stops while the Mac sleeps, so the time since boot is never the shorter of the two.
+            // The awake time stops while the Mac sleeps, so the time since boot is never the shorter of the two. A virtual
+            // machine resumed from a snapshot, as a hosted test runner is, is the exception: its boot time is when it resumed,
+            // while its awake time runs on from the snapshot, so there the reading need only be there.
             let sinceBoot = MachineState.secondsSinceBoot()
-            r.expect(sinceBoot != nil && sinceBoot! >= ProcessInfo.processInfo.systemUptime, "time since boot counts sleep: \(String(describing: sinceBoot))")
+            let awake = ProcessInfo.processInfo.systemUptime
+            var hypervisor: Int32 = 0
+            var hypervisorSize = MemoryLayout<Int32>.size
+            let virtual = sysctlbyname("kern.hv_vmm_present", &hypervisor, &hypervisorSize, nil, 0) == 0 && hypervisor == 1
+            r.expect(sinceBoot.map { $0 > 0 && (virtual || $0 >= awake) } ?? false,
+                     "time since boot counts sleep: \(String(describing: sinceBoot)), awake \(awake)\(virtual ? ", on a virtual machine" : "")")
             // The header's own reading is the time since boot too, read between two reads of it so a minute turning over cannot fail it.
             let before = sinceBoot.map(MachineState.describe(uptime:)) ?? "?"
             let header = MachineState.headerLine()
