@@ -1,0 +1,52 @@
+<!doctype html><meta charset="utf-8"><title>Loop</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:13.5px/1.7 ui-monospace,"SF Mono",Menlo,monospace;color:#cfe7ee;background:linear-gradient(180deg,#0b1d26,#07131a);padding:46px 0 0;overflow:hidden}
+.tabs{display:flex;gap:2px;padding:0 16px;border-bottom:1px solid #16303c;font:12.5px -apple-system,system-ui,sans-serif}
+.tabs span{padding:8px 14px;color:#6f94a3;border-radius:8px 8px 0 0}.tabs .on{background:#0f2733;color:#e4f6fb}
+.code{padding:16px 0;display:grid;grid-template-columns:54px 1fr}
+.ln{color:#3d6070;text-align:right;padding-right:18px;user-select:none;white-space:pre}.src{white-space:pre}
+.k{color:#ff7ab2}.f{color:#4cd7c4}.s{color:#ffd479}.c{color:#4f7585}.n{color:#a6e22e}.t{color:#7fb8ff}
+.status{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:7px 16px;background:#0e8c8a;color:#eafffd;font:12px -apple-system,system-ui,sans-serif}
+</style>
+<div class="tabs"><span class="on">scroll.swift</span><span>layout.swift</span><span>strip.swift</span></div>
+<div class="code"><div class="ln">1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20</div><div class="src"><span class="c">// The row the display scrolls along.</span>
+<span class="k">struct</span> <span class="t">Row</span> {
+    <span class="k">var</span> columns: [<span class="t">Column</span>]
+    <span class="k">var</span> offset: <span class="t">CGFloat</span> = <span class="n">0</span>
+
+    <span class="k">mutating func</span> <span class="f">glide</span>(to index: <span class="t">Int</span>, over dt: <span class="t">CGFloat</span>) {
+        <span class="k">let</span> target = <span class="f">origin</span>(of: index) - viewport / <span class="n">2</span>
+        offset += (target - offset) * (<span class="n">1</span> - <span class="f">exp</span>(-<span class="n">9</span> * dt))
+    }
+
+    <span class="k">func</span> <span class="f">origin</span>(of index: <span class="t">Int</span>) -&gt; <span class="t">CGFloat</span> {
+        columns.<span class="f">prefix</span>(index).<span class="f">reduce</span>(<span class="n">0</span>) { $0 + $1.width + gap }
+    }
+
+    <span class="k">func</span> <span class="f">slot</span>(near x: <span class="t">CGFloat</span>) -&gt; <span class="t">Int</span>? {
+        slots.<span class="f">min</span> { <span class="f">abs</span>($0.x - x) &lt; <span class="f">abs</span>($1.x - x) }?.index
+    }
+}
+<span class="c">// A window is never wider than the display.</span>
+<span class="k">let</span> width = <span class="f">min</span>(window.width, display.width)</div></div>
+<div class="status"><span>main · 0 errors</span><span>Swift · UTF-8 · Ln 14, Col 32</span></div>

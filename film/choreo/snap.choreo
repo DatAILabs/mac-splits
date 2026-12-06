@@ -1,0 +1,54 @@
+move 900 640 300
+sleep 1200
+# 1 Atlas to the left half
+move 400 126 900
+sleep 300
+shift down
+down
+drag 430 600 1000
+sleep 900
+up
+shift up
+sleep 900
+# 2 Loop to the right half
+move 1100 164 800
+sleep 200
+shift down
+down
+drag 1300 600 1000
+sleep 900
+up
+shift up
+sleep 900
+# 3 Ledger to the left half
+move 1000 204 800
+sleep 200
+shift down
+down
+drag 420 560 900
+sleep 800
+up
+shift up
+sleep 900
+# 4 Compose to the right half
+move 1100 244 800
+sleep 200
+shift down
+down
+drag 1320 560 900
+sleep 800
+up
+shift up
+sleep 900
+# 5 Pulse to the left half
+move 1000 284 800
+sleep 200
+shift down
+down
+drag 440 620 900
+sleep 800
+up
+shift up
+sleep 1500
+move 900 900 700
+sleep 600

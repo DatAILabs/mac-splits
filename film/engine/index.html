@@ -1,0 +1,207 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Splits film</title>
+<style>html,body{margin:0;background:#05060a}canvas{display:block}</style>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// The Splits film: one page, drawn frame by frame. window.render(t) draws the picture at time t (seconds);
+// window.ready resolves when the images are loaded. Scene times are on the 96 BPM bar grid (a bar is 2.5 s).
+const W = 1920, H = 1080, FPS = 30;
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const FONT = '-apple-system, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif';
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOut = t => 1 - Math.pow(1 - clamp(t), 3);
+const easeInOut = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const spring = t => { t = clamp(t); return t === 0 ? 0 : 1 - Math.exp(-6.5 * t) * Math.cos(9 * t); };
+const SCENES = { s1: [0, 5], s2: [5, 10], s3: [10, 22.5], s4: [22.5, 37.5], s5: [37.5, 47.5], s6: [47.5, 60], s7: [60, 65], s8: [65, 75] };
+const IMG = {}, CLIPS = { snap: 805, row: 843, share: 541 };
+function load(src) { return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
+const WINDOWS = ['atlas', 'loop', 'ledger', 'compose', 'pulse'];
+window.ready = (async () => {
+  for (const n of WINDOWS) { IMG[n] = await load(`/footage/windows/${n}.png`); IMG['icon_' + n] = await load(`/footage/icons/${n[0].toUpperCase() + n.slice(1)}.png`); }
+})();
+const frameCache = new Map();
+async function frameImg(clip, n) {
+  n = Math.max(1, Math.min(CLIPS[clip], Math.round(n)));
+  const key = clip + n;
+  if (!frameCache.has(key)) {
+    frameCache.set(key, await load(`/footage/f-${clip}/${String(n).padStart(4, '0')}.jpg`));
+    if (frameCache.size > 40) frameCache.delete(frameCache.keys().next().value);
+  }
+  return frameCache.get(key);
+}
+
+// ---------- drawing helpers
+function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function background(t) {
+  const hue = (t / 75);
+  const base = g.createLinearGradient(0, 0, 0, H);
+  base.addColorStop(0, '#080a14'); base.addColorStop(1, '#030409');
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  const glow = (x, y, r, c, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c.replace('A', a)); gr.addColorStop(1, c.replace('A', 0)); g.fillStyle = gr; g.fillRect(0, 0, W, H); };
+  glow(W * (.2 + .1 * Math.sin(hue * 6.28)), H * .15, 900, 'rgba(90,70,220,A)', .32);
+  glow(W * (.85 - .1 * Math.cos(hue * 6.28)), H * .95, 1000, 'rgba(20,120,200,A)', .26);
+  glow(W * .55, H * 1.05, 800, 'rgba(210,60,130,A)', .12);
+}
+function text(str, x, y, size, o = {}) {
+  g.save();
+  g.font = `${o.weight || 700} ${size}px ${FONT}`;
+  g.letterSpacing = `${(o.track ?? -0.025) * size}px`;
+  g.textAlign = o.align || 'center'; g.textBaseline = 'alphabetic';
+  g.globalAlpha *= o.alpha ?? 1;
+  if (o.blur) g.filter = `blur(${o.blur}px)`;
+  g.fillStyle = o.color || '#f5f7ff';
+  g.fillText(str, x, y);
+  g.restore();
+}
+// words rise and fade in one after another; times are seconds from `t0`
+function words(parts, cx, cy, size, t, t0, step, o = {}) {
+  g.save(); g.font = `${o.weight || 700} ${size}px ${FONT}`; g.letterSpacing = `${(o.track ?? -0.025) * size}px`;
+  const space = g.measureText(' ').width, widths = parts.map(p => g.measureText(p.t).width);
+  const total = widths.reduce((a, b) => a + b, 0) + space * (parts.length - 1);
+  g.restore();
+  let x = cx - total / 2;
+  parts.forEach((p, i) => {
+    const k = easeOut((t - t0 - i * step) / 0.7);
+    text(p.t, x + widths[i] / 2, cy + (1 - k) * size * .35, size, { alpha: k * (o.alpha ?? 1), blur: (1 - k) * 14, color: p.c || o.color, weight: o.weight, track: o.track });
+    x += widths[i] + space;
+  });
+}
+function glass(x, y, w, h, r, a = .1) {
+  g.save(); rr(x, y, w, h, r);
+  const f = g.createLinearGradient(0, y, 0, y + h); f.addColorStop(0, `rgba(255,255,255,${a * 1.7})`); f.addColorStop(1, `rgba(255,255,255,${a * .6})`);
+  g.fillStyle = f; g.fill(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.28)'; g.stroke(); g.restore();
+}
+function windowImg(name, cx, cy, w, o = {}) {
+  const im = IMG[name]; if (!im) return;
+  const h = w * im.height / im.width;
+  g.save(); g.translate(cx, cy); g.rotate((o.rot || 0) * Math.PI / 180); g.globalAlpha *= o.alpha ?? 1;
+  if (o.blur) g.filter = `blur(${o.blur}px)`;
+  g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 50; g.shadowOffsetY = 24;
+  g.drawImage(im, -w / 2, -h / 2, w, h); g.restore();
+}
+async function footage(clip, ft, cx, cy, w, alpha = 1, scale = 1) {
+  const im = await frameImg(clip, ft * FPS + 1); if (!im) return;
+  const h = w * im.height / im.width;
+  g.save(); g.translate(cx, cy); g.scale(scale, scale); g.globalAlpha *= alpha;
+  g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 70; g.shadowOffsetY = 34;
+  rr(-w / 2, -h / 2, w, h, 26); g.fillStyle = '#000'; g.fill(); g.clip();
+  g.drawImage(im, -w / 2, -h / 2, w, h);
+  g.restore();
+  g.save(); g.globalAlpha *= alpha; g.translate(cx, cy); g.scale(scale, scale); rr(-w / 2, -h / 2, w, h, 26); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.16)'; g.stroke(); g.restore();
+}
+function sceneAlpha(t, [a, b], fin = .5, fout = .5) { return clamp((t - a) / fin) * clamp((b - t) / fout); }
+function glassBar(cx, cy, w, h, a = 1) {
+  g.save(); g.globalAlpha *= a; rr(cx - w / 2, cy - h / 2, w, h, h / 2);
+  const f = g.createLinearGradient(0, cy - h / 2, 0, cy + h / 2); f.addColorStop(0, 'rgba(255,255,255,.55)'); f.addColorStop(.5, 'rgba(255,255,255,.08)'); f.addColorStop(1, 'rgba(255,255,255,.3)');
+  g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 30; g.shadowOffsetY = 10; g.fillStyle = f; g.fill(); g.shadowColor = 'transparent';
+  g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.75)'; g.stroke(); g.restore();
+}
+
+// ---------- scenes
+const PILE = [
+  ['atlas', -250, -60, 700, -7], ['loop', 120, -110, 640, 5], ['ledger', -60, 90, 650, -3], ['compose', 330, 70, 560, 8], ['pulse', 20, 20, 400, -4],
+];
+function s1(t) { // too many
+  const [a] = SCENES.s1, u = t - a;
+  const push = 1 + .09 * easeInOut(u / 5);
+  g.save(); g.translate(W / 2, H / 2 + 20); g.scale(push, push);
+  PILE.forEach(([n, x, y, w, r], i) => windowImg(n, x, y, w, { rot: r + Math.sin(t * .6 + i) * .6, alpha: .42 * easeOut((u - .1 * i) / .9), blur: 1.5 }));
+  g.restore();
+  const k = clamp((u - 3.9) / .9); // the words fall away before the name arrives
+  g.globalAlpha = 1 - k;
+  words([{ t: 'You' }, { t: 'have' }, { t: 'a' }, { t: 'lot' }, { t: 'of' }, { t: 'windows.' }], W / 2, H / 2 + 40, 132, t, a + .5, .32);
+  g.globalAlpha = 1;
+}
+function gridPos(i, k) { // a tidy 3 + 2 grid
+  const cols = [[-520, -250], [0, -250], [520, -250], [-260, 150], [260, 150]];
+  return cols[i].map(v => v * k);
+}
+function s2(t) { // Splits puts them in their place
+  const [a, b] = SCENES.s2, u = t - a;
+  const settle = spring((u - .05) / 1.1);
+  PILE.forEach(([n, x, y, w, r], i) => {
+    const [gx, gy] = gridPos(i, .92), px = x * 1.1, py = y * 1.1 + 20;
+    const e = settle, wI = lerp(w * 1.1, 470, clamp(e));
+    windowImg(n, W / 2 + lerp(px, gx, e), H / 2 + lerp(py, gy, e) + 20, wI, { rot: lerp(r, 0, clamp(e)), alpha: lerp(.42, .22, clamp(u / 2)), blur: lerp(1.5, 3, clamp(u / 2)) });
+  });
+  const k = easeOut(u / 1.0);
+  text('Splits', W / 2, H / 2 + 36, 280, { alpha: k, blur: (1 - k) * 28, weight: 800, track: -.04 });
+  const k2 = easeOut((u - 1.1) / .9);
+  text('puts them in their place.', W / 2, H / 2 + 150, 74, { alpha: k2, blur: (1 - k2) * 10, weight: 600, color: '#c8cff0' });
+}
+async function framed(t, scene, clip, f0, f1, line, sub, o = {}) {
+  const [a, b] = SCENES[scene], u = t - a, dur = b - a;
+  const fa = sceneAlpha(t, [a, b], .7, .6), ft = lerp(f0, f1, clamp(u / dur));
+  const settle = 1 + .035 * (1 - easeOut(u / 1.4)) + .02 * (u / dur);
+  await footage(clip, ft, W / 2, 626, 1290, fa, settle * (o.zoom || 1));
+  words(line, W / 2, 142, 98, t, a + .2, .24, { alpha: fa });
+  if (sub) text(sub, W / 2, 1056, 34, { alpha: fa * easeOut((u - 1) / .8), weight: 500, color: '#a9b2d6', track: 0 });
+}
+const SWITCH = [
+  ['Studio', [['atlas', 'Roadmap'], ['ledger', 'Revenue']]], ['Writing', [['compose', 'Untitled essay']]],
+  ['Code', [['loop', 'scroll.swift']]], ['Listening', [['pulse', 'Slow Light']]],
+];
+function s5(t) { // Every window. Every Space. Named.
+  const [a, b] = SCENES.s5, u = t - a, fa = sceneAlpha(t, [a, b], .7, .6);
+  g.save(); g.globalAlpha = fa;
+  const rise = easeOut(u / 1.1), py = 640 + (1 - rise) * 90;
+  glass(240, py - 270, 1440, 540, 40, .09);
+  text('Built-in Display', 300, py - 205, 30, { align: 'left', weight: 600, color: '#cdd4f2', track: 0, alpha: rise });
+  const sel = Math.min(4, Math.floor(Math.max(0, u - 2.0) / 1.4)); // Tab moves the selection through the windows
+  let idx = 0;
+  SWITCH.forEach(([name, rows], c) => {
+    const x = 300 + c * 340, kk = easeOut((u - .4 - c * .15) / .8);
+    text(name, x, py - 140, 36, { align: 'left', weight: 700, alpha: kk, track: -.01 });
+    rows.forEach(([n, title], r) => {
+      const y = py - 100 + r * 108, on = idx === sel; idx++;
+      g.save(); g.globalAlpha *= kk; rr(x - 14, y, 316, 92, 22);
+      g.fillStyle = on ? 'rgba(140,170,255,.34)' : 'rgba(255,255,255,.07)'; g.fill(); g.lineWidth = on ? 3 : 1.5; g.strokeStyle = on ? 'rgba(200,220,255,.9)' : 'rgba(255,255,255,.16)'; g.stroke();
+      if (IMG['icon_' + n]) g.drawImage(IMG['icon_' + n], x, y + 6, 80, 80);
+      g.restore();
+      text(n[0].toUpperCase() + n.slice(1), x + 98, y + 38, 26, { align: 'left', weight: 600, alpha: kk, track: 0 });
+      text(title, x + 98, y + 70, 22, { align: 'left', weight: 400, color: '#a9b2d6', alpha: kk, track: 0 });
+    });
+  });
+  g.restore();
+  words([{ t: 'Every window.' }, { t: 'Every Space.', c: '#cdd4f2' }, { t: 'Named.', c: '#7cb6ff' }], W / 2, 142, 98, t, a + .2, .55, { alpha: fa });
+}
+function s7(t) { // Plug in. It all comes back.
+  const [a, b] = SCENES.s7, u = t - a, fa = sceneAlpha(t, [a, b], .6, .6);
+  const away = easeInOut((u - .6) / 1.0), back = spring((u - 2.1) / 1.1);
+  g.save(); g.globalAlpha = fa;
+  PILE.forEach(([n], i) => {
+    const [gx, gy] = gridPos(i, .92), off = away * (1 - back) * 1500;
+    windowImg(n, W / 2 + gx + off, H / 2 + gy + 20 - 60, 470, { alpha: .8 * (1 - away * (1 - back) * .6), blur: away * (1 - back) * 8 });
+  });
+  g.restore();
+  words([{ t: 'Plug in.' }, { t: 'It all' }, { t: 'comes back.', c: '#7cb6ff' }], W / 2, 1010, 80, t, a + .2, .45, { alpha: fa });
+}
+function s8(t) { // end card
+  const [a, b] = SCENES.s8, u = t - a, fa = clamp((b - t) / 1.6);
+  g.save(); g.globalAlpha = fa;
+  const k = easeOut(u / 1.4);
+  glassBar(W / 2, 640, 960 * (.4 + .6 * k), 30, k);
+  text('Splits', W / 2, 520, 250, { alpha: k, blur: (1 - k) * 24, weight: 800, track: -.04 });
+  const k2 = easeOut((u - 1.2) / .9);
+  text('For Mac.', W / 2, 760, 72, { alpha: k2, weight: 600, color: '#c8cff0' });
+  text('macOS 26 and later', W / 2, 840, 32, { alpha: k2 * .8, weight: 500, color: '#8e98c0', track: 0 });
+  g.restore();
+}
+
+window.render = async function (t) {
+  g.clearRect(0, 0, W, H);
+  background(t);
+  const inS = k => t >= SCENES[k][0] - .6 && t <= SCENES[k][1] + .6;
+  if (t < SCENES.s2[0] + .2) s1(t);
+  if (t >= SCENES.s2[0] && t < SCENES.s3[0] + .6) { g.globalAlpha = clamp((SCENES.s3[0] + .6 - t) / .6) * clamp((t - SCENES.s2[0]) / .15); s2(t); g.globalAlpha = 1; }
+  if (inS('s3')) await framed(t, 's3', 'snap', 1.0, 15.5, [{ t: 'Drag.' }, { t: 'Snap.', c: '#7cb6ff' }], 'Hold Shift while dragging. Drop into a zone.');
+  if (inS('s4')) await framed(t, 's4', 'row', 1.4, 18.0, [{ t: 'Or never run out of' }, { t: 'room.', c: '#7cb6ff' }], 'Infinite mode: a row that scrolls without limit.');
+  if (inS('s5')) s5(t);
+  if (inS('s6')) await framed(t, 's6', 'share', 3.2, 17.0, [{ t: 'Share just the part that' }, { t: 'matters.', c: '#7cb6ff' }], 'Pick a zone or a column. Share only that.');
+  if (inS('s7')) s7(t);
+  if (t >= SCENES.s8[0]) s8(t);
+  return true;
+};
+</script>

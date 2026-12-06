@@ -1,0 +1,125 @@
+{
+ "cues": [
+  {
+   "t": 0.6,
+   "kind": "tick"
+  },
+  {
+   "t": 0.92,
+   "kind": "tick"
+  },
+  {
+   "t": 1.24,
+   "kind": "tick"
+  },
+  {
+   "t": 1.56,
+   "kind": "tick"
+  },
+  {
+   "t": 1.88,
+   "kind": "tick"
+  },
+  {
+   "t": 2.2,
+   "kind": "tick"
+  },
+  {
+   "t": 3.0,
+   "kind": "rise"
+  },
+  {
+   "t": 5.0,
+   "kind": "hit"
+  },
+  {
+   "t": 6.1,
+   "kind": "tick"
+  },
+  {
+   "t": 15.3,
+   "kind": "snap"
+  },
+  {
+   "t": 18.8,
+   "kind": "snap"
+  },
+  {
+   "t": 24.9,
+   "kind": "tab",
+   "step": 0
+  },
+  {
+   "t": 27.9,
+   "kind": "whoosh"
+  },
+  {
+   "t": 29.5,
+   "kind": "whoosh"
+  },
+  {
+   "t": 31.2,
+   "kind": "whoosh"
+  },
+  {
+   "t": 32.9,
+   "kind": "whoosh"
+  },
+  {
+   "t": 35.0,
+   "kind": "whoosh"
+  },
+  {
+   "t": 36.5,
+   "kind": "whoosh"
+  },
+  {
+   "t": 37.2,
+   "kind": "rise"
+  },
+  {
+   "t": 38.2,
+   "kind": "tick"
+  },
+  {
+   "t": 39.5,
+   "kind": "tab",
+   "step": 0
+  },
+  {
+   "t": 40.9,
+   "kind": "tab",
+   "step": 1
+  },
+  {
+   "t": 42.3,
+   "kind": "tab",
+   "step": 2
+  },
+  {
+   "t": 43.7,
+   "kind": "tab",
+   "step": 3
+  },
+  {
+   "t": 47.7,
+   "kind": "tick"
+  },
+  {
+   "t": 56.5,
+   "kind": "chime"
+  },
+  {
+   "t": 60.6,
+   "kind": "whoosh"
+  },
+  {
+   "t": 62.2,
+   "kind": "snap"
+  },
+  {
+   "t": 65.0,
+   "kind": "hit"
+  }
+ ]
+}

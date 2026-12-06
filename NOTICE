@@ -1,0 +1,10 @@
+Splits
+Copyright 2026 The Splits authors. Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The scroll bar's glass thumb uses a Metal lens shader and style values adapted from True Liquid
+(https://github.com/sdfgsdfgd/true-liquid-multiplatform), licensed under the Apache License 2.0; the licence
+text is in third_party/true-liquid/LICENSE. The adaptation is in Sources/Splits/GlassBar.swift: the shader draws
+one capsule inside a captured strip of the screen instead of filling a window.
+
+True Liquid's own NOTICE credits Liquid by Colin McKee (https://github.com/FletchMcKee/liquid) and Android Liquid
+Glass by Kyant (https://github.com/Kyant0/AndroidLiquidGlass), both Apache-2.0.

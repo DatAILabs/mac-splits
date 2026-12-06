@@ -1,0 +1,16 @@
+move 860 800 400
+sleep 1200
+key 1 control,option
+sleep 3200
+key 124 control,option,fn
+sleep 1700
+key 124 control,option,fn
+sleep 1700
+key 124 control,option,fn
+sleep 1700
+key 124 control,option,fn
+sleep 2200
+key 123 control,option,fn
+sleep 1500
+key 123 control,option,fn
+sleep 2500

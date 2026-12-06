@@ -1,0 +1,14 @@
+move 860 800 300
+sleep 800
+key 7 control,option,shift
+sleep 2600
+move 520 560 900
+sleep 1600
+move 1180 560 900
+sleep 1500
+move 860 600 800
+sleep 1000
+click 860 600
+sleep 4500
+key 7 control,option,shift
+sleep 1500

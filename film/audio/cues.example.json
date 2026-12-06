@@ -1,0 +1,10 @@
+{"cues":[
+{"t":1.0,"kind":"tick","step":0},{"t":1.6,"kind":"tick","step":1},{"t":2.2,"kind":"tick","step":2},{"t":2.9,"kind":"tick","step":3},
+{"t":5.0,"kind":"hit"},{"t":7.0,"kind":"whoosh"},{"t":8.2,"kind":"snap"},
+{"t":11.0,"kind":"snap"},{"t":13.6,"kind":"snap"},{"t":16.2,"kind":"snap"},{"t":18.75,"kind":"whoosh","dir":-1},
+{"t":24.0,"kind":"tab","step":0},{"t":26.5,"kind":"tab","step":1},{"t":29.0,"kind":"tab","step":2},{"t":31.5,"kind":"tab","step":3},
+{"t":39.0,"kind":"snap"},{"t":42.0,"kind":"tab","step":4},{"t":44.0,"kind":"whoosh"},{"t":46.0,"kind":"snap"},
+{"t":49.0,"kind":"tab","step":5},{"t":55.5,"kind":"rise"},{"t":57.5,"kind":"snap"},{"t":58.75,"kind":"chime"},
+{"t":60.8,"kind":"tick","step":2},{"t":62.0,"kind":"snap"},{"t":63.0,"kind":"whoosh"},
+{"t":65.0,"kind":"hit"},{"t":68.0,"kind":"chime"},{"t":70.5,"kind":"tick","step":0}
+]}

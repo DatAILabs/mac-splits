@@ -1,0 +1,1345 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splits: sharing one zone on a call</title>
+<style>
+/* ============================================================================
+   Documentation system v3 — editorial docs template
+   assets/explainer.css
+   ----------------------------------------------------------------------------
+   One externalised stylesheet for every HTML document a project produces:
+   explainers, design walkthroughs, implementation notes, status reports,
+   research synthesis. Linked, never embedded. Token-cheap — edit a single
+   :root custom property and the whole system retunes in place.
+
+   Aesthetic: editorial. Warm charcoal foundation in dark, warm paper in
+   light, clay accent throughout, serif headings, generous air. Reads like
+   longform technical writing — not a component-library demo.
+
+   What v3 adds over v2
+     · Light / dark theming via [data-theme] — toggle reflows the whole page
+     · Three navigable shells, ship-ready for single OR multi-page docs:
+         .shell--rail        left sidebar app-shell
+         .shell--threepane   left nav + reading column + right "on this page"
+         .shell--longread    centered column, top bar, slide-over nav, dot rail
+     · Scroll-spy active states, reading-progress bar, breadcrumbs
+     · Code blocks with a toolbar (language label + copy button)
+     · Sortable, dense, zebra tables that never blow out the column
+     · First-class data viz: .chart (SVG) and .workflow (node/arrow) blocks
+     · Hardened overflow — long paths, wide code and tables stay contained
+
+   Organisation
+     1. Tokens         2. Reset          3. Typography     4. Shells & nav
+     5. Components      6. Data viz       7. Utilities      8. Print
+   ========================================================================= */
+
+
+/* ============================================================================
+   1. TOKENS
+   ========================================================================= */
+
+:root {
+  /* --- Surface (dark, default) ----------------------------------------- */
+  --bg-page:        #0e0e0d;
+  --bg-surface:     #17150f;
+  --bg-inset:       #1c1a14;
+  --bg-code:        #08070a;
+  --bg-code-inline: #1a1813;
+  --bg-board:       #121110;   /* the canvas behind framed previews */
+
+  /* --- Foreground (warm off-white spectrum) ---------------------------- */
+  --ink:        #ece6d8;
+  --ink-strong: #f7f2e6;
+  --ink-soft:   #b9b1a0;
+  --ink-faint:  #857d6c;
+  --ink-dim:    #5a5346;
+
+  /* --- Rules ----------------------------------------------------------- */
+  --rule:        #2a2620;
+  --rule-soft:   #1d1a15;
+  --rule-strong: #3a3528;
+
+  /* --- Accent (clay) + soft tints -------------------------------------- */
+  --acc:        #d97757;
+  --acc-bright: #e89478;
+  --acc-soft:   rgba(217, 119, 87, 0.10);
+  --acc-edge:   rgba(217, 119, 87, 0.32);
+
+  /* --- Semantic colours ------------------------------------------------ */
+  --good:      #7aa884;  --good-soft: rgba(122,168,132,0.10);  --good-edge: rgba(122,168,132,0.30);
+  --warn:      #d4a657;  --warn-soft: rgba(212,166,87,0.10);   --warn-edge: rgba(212,166,87,0.30);
+  --bad:       #c97262;  --bad-soft:  rgba(201,114,98,0.10);    --bad-edge:  rgba(201,114,98,0.30);
+  --info:      #7da3c2;  --info-soft: rgba(125,163,194,0.10);   --info-edge: rgba(125,163,194,0.30);
+
+  /* --- Chart series (clay-led, harmonised) ----------------------------- */
+  --c1: #d97757;  --c2: #7da3c2;  --c3: #d4a657;  --c4: #7aa884;  --c5: #a98fc0;  --c6: #6f9fb0;
+
+  /* --- Type families --------------------------------------------------- */
+  --ff-serif: "Iowan Old Style", "Charter", "Sitka Text", "Georgia", "Times New Roman", Times, serif;
+  --ff-sans:  -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Helvetica Neue", "Arial", sans-serif;
+  --ff-mono:  "JetBrains Mono", "Cascadia Code", "SF Mono", "Source Code Pro", Consolas, Menlo, monospace;
+
+  /* --- Type scale (1.18 ratio, anchored at 17px body) ------------------ */
+  --fs-xs:   0.75rem;
+  --fs-sm:   0.875rem;
+  --fs-body: 1.0625rem;
+  --fs-lede: 1.25rem;
+  --fs-h4:   1.0625rem;
+  --fs-h3:   1.25rem;
+  --fs-h2:   1.625rem;
+  --fs-h1:   2.375rem;
+  --fs-display: 3rem;
+
+  /* --- Line heights / tracking ----------------------------------------- */
+  --lh-tight: 1.2;   --lh-snug: 1.35;  --lh-prose: 1.65;  --lh-code: 1.55;
+  --tr-display: -0.02em;  --tr-heading: -0.01em;  --tr-label: 0.08em;
+
+  /* --- Spacing scale --------------------------------------------------- */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px;  --s-4: 16px;  --s-5: 24px;
+  --s-6: 32px; --s-7: 48px; --s-8: 72px;  --s-9: 112px;
+
+  /* --- Radius — used with restraint ------------------------------------ */
+  --r-sm: 3px;  --r-md: 6px;  --r-lg: 10px;  --r-pill: 999px;
+
+  /* --- Reading column -------------------------------------------------- */
+  --col-prose: 68ch;
+  --col-max:   820px;
+
+  /* --- Shell metrics --------------------------------------------------- */
+  --nav-w:  264px;
+  --toc-w:  232px;
+  --bar-h:  56px;
+
+  color-scheme: dark;
+}
+
+/* ----------------------------------------------------------------------------
+   LIGHT THEME — warm paper. Set data-theme="light" on <html> (or any
+   shell root). Toggling re-tints every token; layout is untouched.
+   --------------------------------------------------------------------------- */
+:root[data-theme="light"],
+[data-theme="light"] {
+  --bg-page:        #f6f4ee;
+  --bg-surface:     #fffefb;
+  --bg-inset:       #efebe1;
+  --bg-code:        #f2efe6;
+  --bg-code-inline: #ebe7db;
+  --bg-board:       #e7e4da;
+
+  --ink:        #2c2820;
+  --ink-strong: #16130d;
+  --ink-soft:   #5b5547;
+  --ink-faint:  #837b69;
+  --ink-dim:    #a79e8a;
+
+  --rule:        #d9d3c4;
+  --rule-soft:   #e7e2d5;
+  --rule-strong: #c3bca8;
+
+  --acc:        #bd5c3c;
+  --acc-bright: #a44d30;
+  --acc-soft:   rgba(189, 92, 60, 0.10);
+  --acc-edge:   rgba(189, 92, 60, 0.30);
+
+  --good: #4f7a59;  --good-soft: rgba(79,122,89,0.12);  --good-edge: rgba(79,122,89,0.32);
+  --warn: #936f1f;  --warn-soft: rgba(147,111,31,0.12); --warn-edge: rgba(147,111,31,0.32);
+  --bad:  #a8483a;  --bad-soft:  rgba(168,72,58,0.12);  --bad-edge:  rgba(168,72,58,0.32);
+  --info: #3f6f96;  --info-soft: rgba(63,111,150,0.12); --info-edge: rgba(63,111,150,0.32);
+
+  --c1: #c75f3e;  --c2: #3f6f96;  --c3: #936f1f;  --c4: #4f7a59;  --c5: #6d5599;  --c6: #4a7f8f;
+
+  color-scheme: light;
+}
+
+
+/* ============================================================================
+   2. RESET
+   ========================================================================= */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-page);
+  color: var(--ink);
+  font-family: var(--ff-sans);
+  font-size: var(--fs-body);
+  line-height: var(--lh-prose);
+  text-wrap: pretty;
+  font-feature-settings: "kern", "liga", "calt";
+}
+
+body, .doc, .docshell,
+.docshell * { transition: background-color 220ms ease, border-color 220ms ease, color 160ms ease; }
+
+img, svg, video { max-width: 100%; height: auto; display: block; }
+::selection { background: var(--acc-edge); color: var(--ink-strong); }
+
+
+/* ============================================================================
+   3. TYPOGRAPHY
+   ========================================================================= */
+
+h1, h2, h3, h4 {
+  font-family: var(--ff-serif);
+  color: var(--ink-strong);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--tr-heading);
+  text-wrap: balance;
+}
+h1 { font-size: var(--fs-h1); margin: 0 0 var(--s-4); letter-spacing: var(--tr-display); }
+h2 {
+  font-size: var(--fs-h2);
+  margin: var(--s-8) 0 var(--s-3);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: var(--s-5);
+}
+.doc > section:first-of-type > h2:first-child,
+.doc > h2:first-of-type { border-top: none; padding-top: 0; }
+h3 { font-size: var(--fs-h3); margin: var(--s-6) 0 var(--s-2); scroll-margin-top: var(--s-5); }
+h4 {
+  font-size: var(--fs-h4); margin: var(--s-5) 0 var(--s-2); color: var(--ink);
+  text-transform: uppercase; letter-spacing: var(--tr-label);
+  font-family: var(--ff-sans); font-weight: 600;
+}
+
+p { margin: 0 0 var(--s-4); max-width: var(--col-prose); }
+
+a {
+  color: var(--acc); text-decoration: underline;
+  text-decoration-color: var(--acc-edge); text-decoration-thickness: 1px;
+  text-underline-offset: 3px; transition: color 120ms, text-decoration-color 120ms;
+}
+a:hover { color: var(--acc-bright); text-decoration-color: var(--acc-bright); }
+a:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; border-radius: var(--r-sm); }
+
+strong, b { color: var(--ink-strong); font-weight: 600; }
+em, i { color: var(--ink-strong); }
+small { font-size: var(--fs-sm); color: var(--ink-faint); }
+
+hr { border: 0; border-top: 1px solid var(--rule); margin: var(--s-7) 0; }
+
+ul, ol { margin: 0 0 var(--s-4); padding-left: var(--s-5); max-width: var(--col-prose); }
+li { margin-bottom: var(--s-2); }
+li::marker { color: var(--ink-faint); }
+
+kbd {
+  font-family: var(--ff-mono); font-size: 0.85em;
+  background: var(--bg-inset); border: 1px solid var(--rule);
+  border-bottom-width: 2px; border-radius: var(--r-sm);
+  padding: 0.1em 0.45em; color: var(--ink-strong);
+}
+
+/* Inline code — wraps long tokens rather than blowing out the column */
+code {
+  font-family: var(--ff-mono); font-size: 0.92em;
+  background: var(--bg-code-inline); color: var(--ink-strong);
+  padding: 0.08em 0.42em; border-radius: var(--r-sm);
+  border: 1px solid var(--rule-soft); overflow-wrap: anywhere;
+}
+
+/* Bare code blocks (when not wrapped in .code) */
+pre {
+  font-family: var(--ff-mono); font-size: var(--fs-sm); line-height: var(--lh-code);
+  background: var(--bg-code); color: var(--ink);
+  padding: var(--s-4) var(--s-5);
+  border: 1px solid var(--rule-soft); border-radius: var(--r-md);
+  overflow-x: auto; margin: 0 0 var(--s-5); tab-size: 2; max-width: 100%;
+}
+pre code { background: transparent; border: 0; padding: 0; font-size: inherit; color: inherit; overflow-wrap: normal; }
+
+
+/* ============================================================================
+   4. SHELLS & NAVIGATION
+   ----------------------------------------------------------------------------
+   .docshell is the outer frame. It fills its host (100% of a preview frame,
+   or 100dvh for a real page). The element carrying [data-doc-scroll] is the
+   scroll container the progress bar and scroll-spy observe.
+   ========================================================================= */
+
+.docshell {
+  position: relative;
+  height: 100vh;   /* fallback: Safari < 15.4 has no dvh unit */
+  height: 100dvh;  /* modern Safari: correct under the collapsing toolbar */
+  background: var(--bg-page);
+  color: var(--ink);
+  display: grid;
+  overflow: hidden;
+  font-size: var(--fs-body);
+}
+.docshell > * { min-width: 0; min-height: 0; }
+
+/* The scrolling reading region — common to all shells */
+/* min-height: 0 lets the flex item shrink below its content so it scrolls;
+   Safari otherwise grows it to full content height and the parent clips it. */
+.doc-scroll { overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; min-height: 0; }
+.doc {
+  max-width: var(--col-max);
+  margin: 0 auto;
+  padding: var(--s-7) var(--s-6) var(--s-9);
+  min-width: 0;
+}
+.doc.is-wide { max-width: 1080px; }
+section + section { margin-top: var(--s-7); }
+
+/* --- Reading-progress bar (thin hairline under the topbar, fills clay) - */
+.progress-track {
+  position: relative; height: 3px; flex: 0 0 auto;
+  background: var(--rule-soft); z-index: 40;
+}
+.progress-bar { height: 100%; width: 0%; background: var(--acc); transition: width 90ms linear; }
+
+/* --- Top bar (breadcrumb + controls) ---------------------------------- */
+.topbar {
+  display: flex; align-items: center; gap: var(--s-4);
+  height: var(--bar-h); flex: 0 0 auto;
+  padding: 0 var(--s-5);
+  border-bottom: 1px solid var(--rule);
+  background: var(--bg-page);
+  position: relative; z-index: 30;
+}
+.topbar .spacer { flex: 1 1 auto; }
+
+.crumb { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); color: var(--ink-faint); min-width: 0; }
+.crumb a { color: var(--ink-faint); text-decoration: none; white-space: nowrap; }
+.crumb a:hover { color: var(--acc); }
+.crumb .sep { color: var(--ink-dim); }
+.crumb .here { color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* --- Brand lockup in a sidebar ---------------------------------------- */
+.brand { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-5) var(--s-5) var(--s-4); }
+.brand .glyph {
+  width: 28px; height: 28px; flex: 0 0 auto; border-radius: var(--r-md);
+  background: var(--acc-soft); border: 1px solid var(--acc-edge); color: var(--acc);
+  display: grid; place-items: center; font-family: var(--ff-serif); font-style: italic; font-size: 1rem;
+}
+.brand .title { font-family: var(--ff-serif); font-size: 1.05rem; color: var(--ink-strong); line-height: 1.15; }
+.brand .sub { font-family: var(--ff-mono); font-size: var(--fs-xs); color: var(--ink-faint); letter-spacing: var(--tr-label); text-transform: uppercase; }
+
+/* --- Search box -------------------------------------------------------- */
+.doc-search { position: relative; padding: 0 var(--s-5); margin-bottom: var(--s-4); }
+.doc-search input {
+  width: 100%; font-family: var(--ff-sans); font-size: var(--fs-sm);
+  color: var(--ink); background: var(--bg-surface);
+  border: 1px solid var(--rule); border-radius: var(--r-md);
+  padding: var(--s-2) var(--s-3) var(--s-2) calc(var(--s-3) + 18px);
+}
+.doc-search input::placeholder { color: var(--ink-dim); }
+.doc-search input:focus { outline: none; border-color: var(--acc-edge); box-shadow: 0 0 0 3px var(--acc-soft); }
+.doc-search .ico {
+  position: absolute; left: calc(var(--s-5) + var(--s-3)); top: 50%; transform: translateY(-50%);
+  width: 14px; height: 14px; color: var(--ink-dim); pointer-events: none;
+}
+
+/* --- Nav list (shared by sidebar + right TOC) ------------------------- */
+.nav { display: flex; flex-direction: column; gap: 1px; }
+.nav .group-label {
+  font-family: var(--ff-sans); font-size: var(--fs-xs); text-transform: uppercase;
+  letter-spacing: var(--tr-label); color: var(--ink-faint);
+  padding: var(--s-4) var(--s-5) var(--s-2);
+}
+.nav a {
+  display: flex; align-items: center; gap: var(--s-3);
+  padding: var(--s-2) var(--s-5); font-size: var(--fs-sm);
+  color: var(--ink-soft); text-decoration: none;
+  border-left: 2px solid transparent; line-height: 1.35;
+}
+.nav a .num {
+  font-family: var(--ff-mono); font-size: var(--fs-xs); color: var(--ink-dim);
+  flex: 0 0 auto; min-width: 2ch;
+}
+.nav a:hover { color: var(--ink-strong); background: var(--bg-surface); }
+.nav a[data-active] { color: var(--acc); border-left-color: var(--acc); background: var(--acc-soft); }
+.nav a[data-active] .num { color: var(--acc); }
+.nav a[hidden] { display: none; }
+.nav .no-results { padding: var(--s-3) var(--s-5); font-size: var(--fs-sm); color: var(--ink-faint); font-style: italic; }
+
+/* ---------------------------------------------------------------------------
+   4a. SHELL — RAIL  (left sidebar app-shell; best for multi-page docs)
+   --------------------------------------------------------------------------- */
+.shell--rail { grid-template-columns: var(--nav-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.shell--rail > .sidebar {
+  border-right: 1px solid var(--rule);
+  background: var(--bg-page);
+  display: flex; flex-direction: column; overflow-y: auto;
+}
+.shell--rail > .sidebar .nav { padding-bottom: var(--s-6); }
+.shell--rail > .main { display: flex; flex-direction: column; }
+.shell--rail > .main .doc-scroll { flex: 1 1 auto; }
+
+/* ---------------------------------------------------------------------------
+   4b. SHELL — THREE-PANE  (nav + reading column + "on this page")
+   --------------------------------------------------------------------------- */
+.shell--threepane { grid-template-columns: var(--nav-w) minmax(0, 1fr) var(--toc-w); grid-template-rows: minmax(0, 1fr); }
+.shell--threepane > .sidebar {
+  border-right: 1px solid var(--rule); background: var(--bg-page);
+  display: flex; flex-direction: column; overflow-y: auto;
+}
+.shell--threepane > .main { display: flex; flex-direction: column; min-width: 0; }
+.shell--threepane > .main .doc-scroll { flex: 1 1 auto; }
+.shell--threepane > .toc {
+  border-left: 1px solid var(--rule); background: var(--bg-page);
+  overflow-y: auto; padding: var(--s-5) 0;
+}
+.toc .toc-head {
+  font-family: var(--ff-sans); font-size: var(--fs-xs); text-transform: uppercase;
+  letter-spacing: var(--tr-label); color: var(--ink-faint); padding: 0 var(--s-5) var(--s-3);
+}
+.toc .nav a { padding-top: var(--s-1); padding-bottom: var(--s-1); border-left-width: 2px; }
+
+/* ---------------------------------------------------------------------------
+   4b-ii. SHELL — READER  (left page nav + reading column + right dot rail)
+   The recommended hybrid: B's sidebar, C's dot rail for "where am I".
+   --------------------------------------------------------------------------- */
+/* minmax(0, 1fr): Safari otherwise sizes a 1fr row to its content, so the
+   shell grows past the viewport and the inner scroller never scrolls. */
+.shell--reader { grid-template-columns: var(--nav-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.shell--reader > .sidebar {
+  border-right: 1px solid var(--rule); background: var(--bg-page);
+  display: flex; flex-direction: column; overflow-y: auto;
+}
+.shell--reader > .sidebar .nav { padding-bottom: var(--s-4); }
+.shell--reader > .main { display: flex; flex-direction: column; position: relative; overflow: hidden; min-width: 0; }
+.shell--reader > .main .doc-scroll { flex: 1 1 auto; }
+/* keep the reading column clear of the dot rail on the right */
+.shell--reader > .main .doc { padding-right: var(--s-8); }
+
+/* ---------------------------------------------------------------------------
+   4c. SHELL — LONGREAD  (centered column, top bar, slide-over nav, dot rail)
+   --------------------------------------------------------------------------- */
+.shell--longread { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar-h) minmax(0, 1fr); }
+.shell--longread > .topbar { grid-row: 1; }
+.shell--longread > .main { grid-row: 2; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+.shell--longread > .main .doc-scroll { flex: 1 1 auto; }
+
+/* Icon button (menu / theme) */
+.iconbtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  width: 34px; height: 34px; white-space: nowrap;
+  border: 1px solid var(--rule); border-radius: var(--r-md);
+  background: var(--bg-surface); color: var(--ink-soft); cursor: pointer;
+  font-family: var(--ff-mono); font-size: 13px; flex: 0 0 auto;
+  transition: background 140ms, color 140ms, border-color 140ms;
+}
+.iconbtn:hover { color: var(--acc); border-color: var(--acc-edge); background: var(--acc-soft); }
+.iconbtn svg { width: 16px; height: 16px; }
+
+/* Slide-over drawer */
+.drawer {
+  position: absolute; inset: 0 auto 0 0; width: var(--nav-w); z-index: 50;
+  background: var(--bg-page); border-right: 1px solid var(--rule);
+  transform: translateX(-102%); transition: transform 240ms cubic-bezier(.22,1,.36,1);
+  display: flex; flex-direction: column; overflow-y: auto;
+  box-shadow: 12px 0 40px rgba(0,0,0,0.30);
+}
+.drawer[data-open] { transform: translateX(0); }
+.drawer-scrim {
+  position: absolute; inset: 0; z-index: 45; background: rgba(0,0,0,0.45);
+  opacity: 0; pointer-events: none; transition: opacity 240ms;
+}
+.drawer-scrim[data-open] { opacity: 1; pointer-events: auto; }
+
+/* Right-edge dot rail (scroll-spy as dots) */
+.dotrail {
+  position: absolute; top: 50%; right: var(--s-4); transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: var(--s-3); z-index: 20;
+}
+.dotrail a {
+  display: flex; align-items: center; gap: var(--s-3); justify-content: flex-end;
+  color: var(--ink-faint); text-decoration: none; font-size: var(--fs-xs);
+}
+.dotrail a .label {
+  opacity: 0; transform: translateX(4px); transition: opacity 140ms, transform 140ms;
+  font-family: var(--ff-mono); white-space: nowrap;
+  background: var(--bg-surface); border: 1px solid var(--rule); border-radius: var(--r-sm);
+  padding: 2px 7px;
+}
+.dotrail a .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rule-strong); flex: 0 0 auto; transition: background 140ms, transform 140ms; }
+.dotrail a:hover .label, .dotrail a:focus-visible .label { opacity: 1; transform: translateX(0); }
+.dotrail a:hover .dot { background: var(--ink-soft); }
+.dotrail a[data-active] .dot { background: var(--acc); transform: scale(1.35); }
+/* Active is shown by the dot alone; its label only appears on hover or focus,
+   otherwise it would sit over the text permanently once a section is active. */
+.dotrail a[data-active] .label { color: var(--acc); border-color: var(--acc-edge); }
+
+/* ---------------------------------------------------------------------------
+   4d. PAGE MODE  (the shell IS the page: .docshell directly inside <body>)
+   A shell embedded in a preview frame keeps its fixed height and inner
+   scroller. As a standalone page the document scrolls natively instead, which
+   is robust in every browser (Safari would not scroll the inner box), and
+   the side panels stay in view with sticky positioning. explainer.js detects
+   this from .doc-scroll's computed overflow and follows the window.
+   --------------------------------------------------------------------------- */
+body > .docshell { height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
+body > .shell--reader, body > .shell--rail, body > .shell--threepane { grid-template-rows: auto; }
+body > .shell--longread { grid-template-rows: var(--bar-h) auto; }
+body > .docshell > .main, body > .docshell .doc-scroll { overflow: visible; }
+body > .docshell > .sidebar, body > .docshell > .toc {
+  position: sticky; top: 0; align-self: start;
+  height: 100vh; height: 100dvh;
+}
+body > .docshell .progress-track { position: sticky; top: 0; }
+body > .shell--longread > .topbar { position: sticky; top: 0; z-index: 30; background: var(--bg-page); }
+body > .docshell .dotrail, body > .docshell .drawer, body > .docshell .drawer-scrim { position: fixed; }
+
+
+/* ============================================================================
+   5. COMPONENTS
+   ========================================================================= */
+
+/* --- 5.1  .lede -------------------------------------------------------- */
+.lede {
+  font-family: var(--ff-serif); font-size: var(--fs-lede); line-height: 1.5;
+  color: var(--ink-soft); max-width: var(--col-prose);
+  margin: 0 0 var(--s-6); font-style: italic;
+}
+.lede strong { font-style: normal; color: var(--ink-strong); }
+
+/* --- 5.2  .meta -------------------------------------------------------- */
+.meta {
+  display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); align-items: baseline;
+  font-family: var(--ff-mono); font-size: var(--fs-sm); color: var(--ink-faint);
+  margin: 0 0 var(--s-6); padding-bottom: var(--s-4); border-bottom: 1px solid var(--rule-soft);
+}
+.meta > span { display: inline-flex; align-items: baseline; gap: var(--s-2); }
+.meta > span + span::before { content: "·"; color: var(--ink-dim); margin-right: var(--s-2); }
+.meta .label { color: var(--ink-dim); text-transform: uppercase; letter-spacing: var(--tr-label); font-size: var(--fs-xs); white-space: nowrap; }
+.meta .value { color: var(--ink-soft); white-space: nowrap; }
+
+/* --- 5.3  .callout ----------------------------------------------------- */
+.callout {
+  position: relative; padding: var(--s-4) var(--s-5); margin: var(--s-5) 0;
+  border-left: 2px solid var(--rule-strong); background: var(--bg-surface);
+  border-radius: 0 var(--r-md) var(--r-md) 0; font-size: var(--fs-body); max-width: var(--col-prose);
+}
+.callout > :first-child { margin-top: 0; }
+.callout > :last-child  { margin-bottom: 0; }
+.callout > .callout-label {
+  display: block; font-family: var(--ff-mono); font-size: var(--fs-xs);
+  text-transform: uppercase; letter-spacing: var(--tr-label); color: var(--ink-faint); margin: 0 0 var(--s-2);
+}
+.callout.good { border-left-color: var(--good); background: var(--good-soft); }
+.callout.good > .callout-label { color: var(--good); }
+.callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+.callout.warn > .callout-label { color: var(--warn); }
+.callout.bad  { border-left-color: var(--bad);  background: var(--bad-soft); }
+.callout.bad  > .callout-label { color: var(--bad); }
+.callout.info { border-left-color: var(--info); background: var(--info-soft); }
+.callout.info > .callout-label { color: var(--info); }
+
+/* --- 5.4  .pill -------------------------------------------------------- */
+.pill {
+  display: inline-flex; align-items: center; gap: 0.4em;
+  font-family: var(--ff-mono); font-size: var(--fs-xs); font-weight: 500;
+  text-transform: uppercase; letter-spacing: var(--tr-label);
+  padding: 0.18em 0.55em; border-radius: var(--r-pill);
+  border: 1px solid var(--rule); background: var(--bg-surface); color: var(--ink-soft);
+  vertical-align: 0.08em; white-space: nowrap;
+}
+.pill.good   { color: var(--good); background: var(--good-soft); border-color: var(--good-edge); }
+.pill.warn   { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-edge); }
+.pill.bad    { color: var(--bad);  background: var(--bad-soft);  border-color: var(--bad-edge); }
+.pill.info   { color: var(--info); background: var(--info-soft); border-color: var(--info-edge); }
+.pill.muted  { color: var(--ink-faint); background: var(--bg-surface); border-color: var(--rule-soft); }
+.pill.accent { color: var(--acc); background: var(--acc-soft); border-color: var(--acc-edge); }
+
+/* --- 5.5  .compare + .panel ------------------------------------------- */
+.compare { display: grid; grid-template-columns: 1fr; gap: var(--s-4); margin: var(--s-5) 0; }
+@media (min-width: 720px) { .compare { grid-template-columns: 1fr 1fr; } }
+.compare .panel {
+  background: var(--bg-inset); border: 1px solid var(--rule-soft); border-radius: var(--r-md);
+  padding: var(--s-4) var(--s-5); font-size: var(--fs-sm);
+  display: flex; flex-direction: column; gap: var(--s-3); min-width: 0;
+}
+.compare .panel > :first-child { margin-top: 0; }
+.compare .panel > :last-child  { margin-bottom: 0; }
+.compare .panel .panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+  font-family: var(--ff-sans); font-size: var(--fs-xs); text-transform: uppercase;
+  letter-spacing: var(--tr-label); color: var(--ink-faint);
+  padding-bottom: var(--s-2); border-bottom: 1px solid var(--rule-soft);
+}
+.compare .panel pre { margin: 0; background: var(--bg-code); border: 0; padding: var(--s-3); }
+
+/* --- 5.6  .code  (pre + toolbar: language label + copy) --------------- */
+.code {
+  position: relative; margin: 0 0 var(--s-5); border: 1px solid var(--rule-soft);
+  border-radius: var(--r-md); overflow: hidden; background: var(--bg-code); max-width: 100%;
+}
+.code-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+  padding: var(--s-2) var(--s-3) var(--s-2) var(--s-4);
+  border-bottom: 1px solid var(--rule-soft); background: var(--bg-inset);
+}
+.code-lang {
+  font-family: var(--ff-mono); font-size: var(--fs-xs); text-transform: uppercase;
+  letter-spacing: var(--tr-label); color: var(--ink-faint);
+}
+.code-copy {
+  display: inline-flex; align-items: center; gap: var(--s-2);
+  font-family: var(--ff-mono); font-size: var(--fs-xs); color: var(--ink-soft);
+  background: transparent; border: 1px solid var(--rule); border-radius: var(--r-sm);
+  padding: 3px 8px; cursor: pointer; transition: color 140ms, border-color 140ms, background 140ms;
+}
+.code-copy:hover { color: var(--acc); border-color: var(--acc-edge); background: var(--acc-soft); }
+.code-copy[data-copied] { color: var(--good); border-color: var(--good-edge); background: var(--good-soft); }
+.code-copy svg { width: 13px; height: 13px; }
+.code > pre { margin: 0; border: 0; border-radius: 0; }
+
+/* --- 5.7  .flow  (ASCII / box-drawing diagrams) ----------------------- */
+.flow {
+  font-family: var(--ff-mono); font-size: var(--fs-sm); line-height: 1.5;
+  background: var(--bg-code); color: var(--ink-soft);
+  padding: var(--s-4) var(--s-5); border: 1px solid var(--rule-soft); border-radius: var(--r-md);
+  overflow-x: auto; white-space: pre; margin: var(--s-5) 0; tab-size: 2; max-width: 100%;
+}
+.flow .ok { color: var(--good); } .flow .err { color: var(--bad); } .flow .warn { color: var(--warn); }
+.flow .step { color: var(--acc); } .flow .note { color: var(--ink-faint); font-style: italic; } .flow .ink { color: var(--ink-strong); }
+
+/* --- 5.8  dl.kv -------------------------------------------------------- */
+dl.kv {
+  display: grid; grid-template-columns: minmax(8ch, max-content) 1fr;
+  gap: var(--s-2) var(--s-5); margin: var(--s-5) 0; font-size: var(--fs-sm); max-width: var(--col-prose);
+}
+dl.kv dt {
+  font-family: var(--ff-mono); color: var(--ink-faint); text-transform: uppercase;
+  letter-spacing: var(--tr-label); font-size: var(--fs-xs); padding-top: 0.18em;
+}
+dl.kv dd { margin: 0; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+dl.kv dd + dt { border-top: 1px dotted var(--rule-soft); padding-top: var(--s-2); margin-top: 0; }
+dl.kv dt + dd:has(+ dt) { border-bottom: 1px dotted var(--rule-soft); padding-bottom: var(--s-2); }
+
+/* --- 5.9  details / summary ------------------------------------------- */
+details { border: 1px solid var(--rule-soft); border-radius: var(--r-md); background: var(--bg-surface); margin: var(--s-4) 0; overflow: hidden; }
+details + details { margin-top: var(--s-2); }
+details > summary {
+  list-style: none; cursor: pointer; padding: var(--s-3) var(--s-4);
+  font-family: var(--ff-sans); font-size: var(--fs-sm); color: var(--ink);
+  display: flex; align-items: center; gap: var(--s-3); user-select: none; transition: background 120ms;
+}
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before {
+  content: "›"; font-family: var(--ff-mono); font-size: 1.1em; color: var(--acc);
+  display: inline-block; transition: transform 180ms ease; width: 1ch; text-align: center;
+}
+details[open] > summary::before { transform: rotate(90deg); }
+details > summary:hover { background: var(--bg-inset); }
+details > summary:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+details > .details-body {
+  padding: var(--s-2) var(--s-4) var(--s-4) calc(var(--s-4) + 1ch + var(--s-3));
+  border-top: 1px solid var(--rule-soft); font-size: var(--fs-sm); color: var(--ink-soft);
+}
+details > .details-body > :first-child { margin-top: var(--s-3); }
+details > .details-body > :last-child  { margin-bottom: 0; }
+
+/* --- 5.10  .glossary --------------------------------------------------- */
+.glossary {
+  display: grid; grid-template-columns: 1fr; gap: var(--s-4) var(--s-5);
+  margin: var(--s-5) 0; padding: var(--s-5); background: var(--bg-surface);
+  border: 1px solid var(--rule-soft); border-radius: var(--r-md);
+}
+@media (min-width: 640px) { .glossary { grid-template-columns: minmax(14ch, 18ch) 1fr; } }
+.glossary dt { font-family: var(--ff-mono); font-size: var(--fs-sm); color: var(--acc); align-self: baseline; padding-top: 0.05em; }
+.glossary dd { margin: 0; color: var(--ink-soft); font-size: var(--fs-sm); line-height: 1.55; min-width: 0; }
+.glossary dt:nth-of-type(n+2) { border-top: 1px solid var(--rule-soft); padding-top: var(--s-4); }
+.glossary dd:nth-of-type(n+2) { border-top: 1px solid var(--rule-soft); padding-top: var(--s-4); }
+
+/* --- 5.11  .file ------------------------------------------------------- */
+.file {
+  font-family: var(--ff-mono); font-size: 0.86em; color: var(--acc);
+  background: var(--acc-soft); border: 1px solid var(--acc-edge);
+  padding: 0.04em 0.42em; border-radius: var(--r-sm); text-decoration: none;
+  overflow-wrap: anywhere;
+}
+a.file:hover { background: var(--acc-edge); color: var(--ink-strong); }
+
+/* --- 5.12  table ------------------------------------------------------- */
+.table-wrap { overflow-x: auto; margin: var(--s-5) 0; max-width: 100%; }
+.table-wrap table { margin: 0; }
+table {
+  width: 100%; border-collapse: collapse; font-size: var(--fs-sm); margin: var(--s-5) 0;
+  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+}
+thead th {
+  text-align: left; font-family: var(--ff-sans); font-weight: 600; font-size: var(--fs-xs);
+  text-transform: uppercase; letter-spacing: var(--tr-label); color: var(--ink-faint);
+  padding: var(--s-3); border-bottom: 1px solid var(--rule); background: transparent; white-space: nowrap;
+}
+/* Sortable header affordance */
+thead th[data-sort] { cursor: pointer; user-select: none; }
+thead th[data-sort]::after {
+  content: "↕"; margin-left: 0.5em; color: var(--ink-dim); font-size: 0.9em; opacity: 0.6;
+}
+thead th[data-sort]:hover { color: var(--ink-strong); }
+thead th[data-dir="asc"]::after  { content: "↑"; color: var(--acc); opacity: 1; }
+thead th[data-dir="desc"]::after { content: "↓"; color: var(--acc); opacity: 1; }
+tbody td, tbody th {
+  padding: var(--s-3); border-bottom: 1px solid var(--rule-soft);
+  vertical-align: top; text-align: left; font-weight: 400; color: var(--ink); overflow-wrap: anywhere;
+}
+tbody tr:last-child td, tbody tr:last-child th { border-bottom: none; }
+table.zebra tbody tr:nth-child(even) { background: var(--bg-surface); }
+td.num, th.num { font-family: var(--ff-mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+thead th.num { text-align: right; }
+table caption { caption-side: bottom; text-align: left; font-size: var(--fs-xs); color: var(--ink-faint); padding-top: var(--s-2); font-style: italic; }
+
+/* --- 5.13  .persona-sig ------------------------------------------------ */
+.persona-sig {
+  margin: var(--s-8) 0 0; padding: var(--s-5) 0 0; border-top: 1px solid var(--rule);
+  display: flex; align-items: flex-start; gap: var(--s-4); max-width: var(--col-prose);
+}
+.persona-sig .persona-mark {
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--acc-soft); border: 1px solid var(--acc-edge); color: var(--acc);
+  font-family: var(--ff-serif); font-size: 1.25rem; font-style: italic;
+  display: flex; align-items: center; justify-content: center; line-height: 1;
+}
+.persona-sig .persona-body { flex: 1 1 auto; min-width: 0; }
+.persona-sig .persona-name { font-family: var(--ff-serif); font-style: italic; font-size: var(--fs-body); color: var(--ink-strong); margin: 0; }
+.persona-sig .persona-handle { font-family: var(--ff-mono); font-size: var(--fs-xs); color: var(--acc); margin: 0 0 var(--s-1); }
+.persona-sig .persona-bio { font-size: var(--fs-sm); color: var(--ink-faint); margin: var(--s-1) 0 0; font-style: italic; }
+
+/* --- 5.14  .fresh-stamp ------------------------------------------------ */
+.fresh-stamp {
+  display: inline-flex; align-items: center; gap: var(--s-3);
+  padding: var(--s-2) var(--s-3); background: var(--bg-surface);
+  border: 1px solid var(--rule-soft); border-radius: var(--r-pill);
+  font-family: var(--ff-mono); font-size: var(--fs-xs); color: var(--ink-faint);
+  white-space: nowrap; flex: 0 0 auto;
+}
+.fresh-stamp .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); flex: 0 0 auto; }
+.fresh-stamp.stale .dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+.fresh-stamp.rotten .dot { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
+.fresh-stamp .label { text-transform: uppercase; letter-spacing: var(--tr-label); color: var(--ink-dim); }
+.fresh-stamp .date { color: var(--ink); }
+.fresh-stamp .verifier { color: var(--acc); }
+
+/* --- 5.15  blockquote.cite -------------------------------------------- */
+blockquote {
+  margin: var(--s-5) 0; padding: var(--s-2) 0 var(--s-2) var(--s-5);
+  border-left: 2px solid var(--rule-strong); font-family: var(--ff-serif);
+  font-size: var(--fs-lede); line-height: 1.5; color: var(--ink-soft);
+  font-style: italic; max-width: var(--col-prose);
+}
+blockquote > p { margin: 0 0 var(--s-3); max-width: none; }
+blockquote > p:last-child { margin-bottom: 0; }
+blockquote.cite { border-left-color: var(--acc); }
+blockquote.cite > footer, blockquote.cite > cite {
+  display: block; font-family: var(--ff-mono); font-style: normal; font-size: var(--fs-xs);
+  color: var(--ink-faint); margin-top: var(--s-3); text-transform: uppercase; letter-spacing: var(--tr-label);
+}
+blockquote.cite > footer::before, blockquote.cite > cite::before { content: "— "; color: var(--ink-dim); }
+
+
+/* ============================================================================
+   6. DATA VIZ  (graphs + workflows — first-class, themed)
+   ----------------------------------------------------------------------------
+   .chart   wraps an inline <svg>; use currentColor / the --c* series for
+            bars and lines so charts re-tint with the theme. A .figure frames
+            any visual with a caption.
+   .workflow lays out process steps as nodes joined by arrows — HTML, not
+            SVG, so it stays editable and wraps responsibly.
+   ========================================================================= */
+
+.figure {
+  margin: var(--s-5) 0; padding: var(--s-5);
+  background: var(--bg-surface); border: 1px solid var(--rule-soft);
+  border-radius: var(--r-md); max-width: 100%; overflow: hidden;
+}
+.figure > :first-child { margin-top: 0; }
+.figure figcaption {
+  font-size: var(--fs-xs); color: var(--ink-faint); margin-top: var(--s-4);
+  font-style: italic; text-wrap: pretty;
+}
+
+.chart { width: 100%; }
+.chart svg { width: 100%; height: auto; overflow: visible; }
+.chart .axis { stroke: var(--rule); stroke-width: 1; }
+.chart .grid { stroke: var(--rule-soft); stroke-width: 1; }
+.chart .tick { fill: var(--ink-faint); font-family: var(--ff-mono); font-size: 11px; }
+.chart .bar  { fill: var(--c1); }
+.chart .bar.c2 { fill: var(--c2); } .chart .bar.c3 { fill: var(--c3); }
+.chart .bar.c4 { fill: var(--c4); } .chart .bar.c5 { fill: var(--c5); }
+.chart .val { fill: var(--ink-soft); font-family: var(--ff-mono); font-size: 11px; }
+.chart .line { fill: none; stroke: var(--c1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .area { fill: var(--acc-soft); }
+.chart .point { fill: var(--bg-page); stroke: var(--c1); stroke-width: 2; }
+
+.chart-legend { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); margin-top: var(--s-4); font-size: var(--fs-xs); color: var(--ink-soft); }
+.chart-legend .item { display: inline-flex; align-items: center; gap: var(--s-2); }
+.chart-legend .swatch { width: 10px; height: 10px; border-radius: 2px; flex: 0 0 auto; }
+
+/* Workflow — node/arrow process diagram */
+.workflow {
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--s-3);
+  margin: var(--s-5) 0; max-width: 100%;
+}
+.workflow .node {
+  flex: 1 1 0; min-width: 120px;
+  background: var(--bg-inset); border: 1px solid var(--rule);
+  border-radius: var(--r-md); padding: var(--s-3) var(--s-4);
+  display: flex; flex-direction: column; gap: var(--s-1);
+}
+.workflow .node .step-no { font-family: var(--ff-mono); font-size: var(--fs-xs); color: var(--acc); }
+.workflow .node .step-name { font-weight: 600; color: var(--ink-strong); font-size: var(--fs-sm); }
+.workflow .node .step-note { font-size: var(--fs-xs); color: var(--ink-faint); }
+.workflow .node.is-good { border-color: var(--good-edge); }
+.workflow .node.is-warn { border-color: var(--warn-edge); }
+.workflow .arrow { align-self: center; color: var(--ink-dim); font-family: var(--ff-mono); flex: 0 0 auto; }
+@media (max-width: 560px) {
+  .workflow { flex-direction: column; }
+  .workflow .arrow { transform: rotate(90deg); }
+}
+
+
+/* ============================================================================
+   6b. CONTENT TYPES — data & technical documentation
+   ----------------------------------------------------------------------------
+   The vocabulary data-space docs actually reach for: metric tiles, schema /
+   data-dictionary tables with typed columns, parameter references, multi-
+   language tabs, numbered procedures, code diffs, terminal output, data
+   lineage, comparison matrices, changelog timelines, query+result pairs,
+   donut / horizontal-bar charts, and cross-doc paging.
+   ========================================================================= */
+
+/* --- 6b.1  .stats — KPI / metric tiles -------------------------------- */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-3); margin: var(--s-5) 0; }
+.stat {
+  background: var(--bg-surface); border: 1px solid var(--rule-soft); border-radius: var(--r-md);
+  padding: var(--s-4) var(--s-5); display: flex; flex-direction: column; gap: var(--s-1); min-width: 0;
+}
+.stat .stat-value { font-family: var(--ff-serif); font-size: 1.9rem; line-height: 1; color: var(--ink-strong); letter-spacing: var(--tr-heading); font-variant-numeric: tabular-nums; }
+.stat .stat-label { font-family: var(--ff-mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tr-label); color: var(--ink-faint); }
+.stat .stat-delta { font-family: var(--ff-mono); font-size: var(--fs-xs); display: inline-flex; align-items: center; gap: 0.35em; }
+.stat .stat-delta.up { color: var(--good); } .stat .stat-delta.up::before { content: "▲"; font-size: 0.78em; }
+.stat .stat-delta.down { color: var(--bad); } .stat .stat-delta.down::before { content: "▼"; font-size: 0.78em; }
+.stat .stat-delta.flat { color: var(--ink-faint); } .stat .stat-delta.flat::before { content: "–"; }
+.stat.accent { border-color: var(--acc-edge); background: var(--acc-soft); }
+.stat.accent .stat-value { color: var(--acc); }
+
+/* --- 6b.2  data types + key markers (schema / data dictionary) -------- */
+.type {
+  font-family: var(--ff-mono); font-size: 0.82em; white-space: nowrap;
+  color: var(--info); background: var(--info-soft); border: 1px solid var(--info-edge);
+  padding: 0.04em 0.42em; border-radius: var(--r-sm);
+}
+.type.str  { color: var(--good); background: var(--good-soft); border-color: var(--good-edge); }
+.type.num  { color: var(--info); background: var(--info-soft); border-color: var(--info-edge); }
+.type.time { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-edge); }
+.type.bool { color: var(--acc);  background: var(--acc-soft);  border-color: var(--acc-edge); }
+.key { font-family: var(--ff-mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-faint); }
+.key.pk { color: var(--acc); } .key.fk { color: var(--info); }
+
+/* --- 6b.3  .params — API / config parameter reference ----------------- */
+.params { margin: var(--s-5) 0; border-top: 1px solid var(--rule); max-width: var(--col-prose); }
+.param { padding: var(--s-4) 0; border-bottom: 1px solid var(--rule-soft); }
+.param .param-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2) var(--s-3); }
+.param .param-name { font-family: var(--ff-mono); font-size: var(--fs-sm); color: var(--acc); font-weight: 500; }
+.param .param-req { font-family: var(--ff-mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tr-label); color: var(--bad); }
+.param .param-opt { font-family: var(--ff-mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tr-label); color: var(--ink-dim); }
+.param .param-default { font-family: var(--ff-mono); font-size: var(--fs-xs); color: var(--ink-faint); }
+.param .param-desc { font-size: var(--fs-sm); color: var(--ink-soft); margin: var(--s-2) 0 0; }
+.param .param-desc > :last-child { margin-bottom: 0; }
+
+/* --- 6b.4  .tabs — multi-language / multi-tool panels (JS-driven) ----- */
+.tabs { margin: var(--s-5) 0; border: 1px solid var(--rule-soft); border-radius: var(--r-md); overflow: hidden; background: var(--bg-surface); max-width: 100%; }
+.tab-list { display: flex; gap: 0; border-bottom: 1px solid var(--rule-soft); background: var(--bg-inset); overflow-x: auto; }
+.tab {
+  font-family: var(--ff-mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tr-label);
+  color: var(--ink-faint); background: transparent; border: 0; border-bottom: 2px solid transparent;
+  padding: var(--s-3) var(--s-4); cursor: pointer; white-space: nowrap; transition: color 140ms, border-color 140ms;
+}
+.tab:hover { color: var(--ink); }
+.tab[data-active] { color: var(--acc); border-bottom-color: var(--acc); }
+.tab-panel { display: none; }
+.tab-panel[data-active] { display: block; }
+.tabs .tab-panel .code, .tabs .tab-panel > pre { margin: 0; border: 0; border-radius: 0; }
+.tabs .tab-panel > p { padding: var(--s-4) var(--s-5); margin: 0; }
+
+/* --- 6b.5  .steps — numbered vertical procedure ----------------------- */
+.steps { list-style: none; counter-reset: step; padding: 0; margin: var(--s-5) 0; max-width: var(--col-prose); }
+.steps > li { counter-increment: step; position: relative; padding: 0 0 var(--s-5) var(--s-7); }
+.steps > li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--acc-soft); border: 1px solid var(--acc-edge); color: var(--acc);
+  font-family: var(--ff-mono); font-size: var(--fs-sm); display: flex; align-items: center; justify-content: center;
+}
+.steps > li::after { content: ""; position: absolute; left: 15px; top: 34px; bottom: 4px; width: 1px; background: var(--rule); }
+.steps > li:last-child { padding-bottom: 0; }
+.steps > li:last-child::after { display: none; }
+.steps > li .step-title { font-family: var(--ff-sans); font-weight: 600; color: var(--ink-strong); margin: 0.35em 0 0.2em; }
+.steps > li > :last-child { margin-bottom: 0; }
+
+/* --- 6b.6  .diff — added / removed code lines ------------------------- */
+.diff {
+  font-family: var(--ff-mono); font-size: var(--fs-sm); line-height: var(--lh-code);
+  background: var(--bg-code); border: 1px solid var(--rule-soft); border-radius: var(--r-md);
+  overflow-x: auto; margin: var(--s-5) 0; padding: var(--s-3) 0; max-width: 100%;
+}
+.diff .diff-line { display: block; padding: 0 var(--s-4); white-space: pre; }
+.diff .diff-line.add { background: var(--good-soft); color: var(--ink); }
+.diff .diff-line.add::before { content: "+ "; color: var(--good); }
+.diff .diff-line.del { background: var(--bad-soft); color: var(--ink-soft); }
+.diff .diff-line.del::before { content: "- "; color: var(--bad); }
+.diff .diff-line.ctx { color: var(--ink-faint); }
+.diff .diff-line.ctx::before { content: "\00a0\00a0"; }
+
+/* --- 6b.7  .terminal — console session (prompt + output) -------------- */
+.terminal { background: var(--bg-code); border: 1px solid var(--rule-soft); border-radius: var(--r-md); overflow: hidden; margin: var(--s-5) 0; max-width: 100%; }
+.term-bar { display: flex; align-items: center; gap: 6px; padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--rule-soft); background: var(--bg-inset); }
+.term-bar .tdot { width: 10px; height: 10px; border-radius: 50%; background: var(--rule-strong); flex: 0 0 auto; }
+.term-bar .tlabel { font-family: var(--ff-mono); font-size: var(--fs-xs); color: var(--ink-faint); margin-left: var(--s-2); }
+.term-body { font-family: var(--ff-mono); font-size: var(--fs-sm); line-height: 1.65; padding: var(--s-4); overflow-x: auto; white-space: pre; color: var(--ink); }
+.term-body .prompt { color: var(--ink-strong); } .term-body .prompt::before { content: "$ "; color: var(--acc); }
+.term-body .out { color: var(--ink-soft); } .term-body .ok { color: var(--good); } .term-body .err { color: var(--bad); } .term-body .cmt { color: var(--ink-faint); font-style: italic; }
+
+/* --- 6b.8  .lineage — data flow / DAG (sources → transforms → outputs) */
+.lineage { display: flex; align-items: stretch; gap: 0; overflow-x: auto; margin: var(--s-5) 0; padding: var(--s-2) 0; }
+.lineage .stage { display: flex; flex-direction: column; justify-content: center; gap: var(--s-3); flex: 1 1 0; min-width: 124px; }
+.lineage .stage-label { font-family: var(--ff-mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tr-label); color: var(--ink-faint); text-align: center; margin-bottom: var(--s-1); }
+.lineage .lnode { background: var(--bg-inset); border: 1px solid var(--rule); border-radius: var(--r-md); padding: var(--s-2) var(--s-3); text-align: center; font-size: var(--fs-sm); color: var(--ink); }
+.lineage .lnode .ln-sub { display: block; font-family: var(--ff-mono); font-size: var(--fs-xs); color: var(--ink-faint); margin-top: 1px; }
+.lineage .lnode.src { border-color: var(--info-edge); } .lineage .lnode.out { border-color: var(--good-edge); }
+.lineage .conn { flex: 0 0 30px; display: flex; align-items: center; justify-content: center; color: var(--ink-dim); font-family: var(--ff-mono); }
+
+/* --- 6b.9  table.matrix — comparison / feature grid ------------------- */
+table.matrix td.mark { text-align: center; font-family: var(--ff-mono); }
+table.matrix thead th:not(:first-child) { text-align: center; }
+.mark.yes { color: var(--good); } .mark.yes::before { content: "✓"; }
+.mark.no { color: var(--ink-dim); } .mark.no::before { content: "—"; }
+.mark.partial { color: var(--warn); } .mark.partial::before { content: "◑"; }
+
+/* --- 6b.10  .timeline — changelog / history --------------------------- */
+.timeline { list-style: none; padding: 0; margin: var(--s-5) 0; max-width: var(--col-prose); }
+.timeline > li { position: relative; padding: 0 0 var(--s-5) var(--s-6); border-left: 1px solid var(--rule); margin-left: 5px; }
+.timeline > li:last-child { border-left-color: transparent; padding-bottom: 0; }
+.timeline > li::before { content: ""; position: absolute; left: -5px; top: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 3px var(--bg-page); }
+.timeline .tl-date { font-family: var(--ff-mono); font-size: var(--fs-xs); color: var(--acc); text-transform: uppercase; letter-spacing: var(--tr-label); }
+.timeline .tl-title { font-weight: 600; color: var(--ink-strong); margin: 0.15em 0 0.25em; }
+.timeline .tl-body { font-size: var(--fs-sm); color: var(--ink-soft); }
+.timeline .tl-body > :last-child { margin-bottom: 0; }
+
+/* --- 6b.11  .qr — query + result pairing ------------------------------ */
+.qr { margin: var(--s-5) 0; }
+.qr .qr-label { font-family: var(--ff-mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tr-label); color: var(--ink-faint); margin: 0 0 var(--s-2); }
+.qr .qr-result { margin-top: var(--s-4); }
+.qr .table-wrap, .qr .code { margin-top: 0; }
+
+/* --- 6b.12  .pager — previous / next doc -------------------------------*/
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); margin: var(--s-8) 0 0; padding-top: var(--s-5); border-top: 1px solid var(--rule); }
+.pager a { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-4) var(--s-5); border: 1px solid var(--rule-soft); border-radius: var(--r-md); text-decoration: none; background: var(--bg-surface); transition: border-color 140ms, background 140ms; }
+.pager a:hover { border-color: var(--acc-edge); background: var(--acc-soft); }
+.pager a .pager-dir { font-family: var(--ff-mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--tr-label); color: var(--ink-faint); }
+.pager a .pager-title { font-family: var(--ff-serif); font-size: var(--fs-body); color: var(--ink-strong); }
+.pager a.next { text-align: right; }
+@media (max-width: 560px) { .pager { grid-template-columns: 1fr; } }
+
+/* --- 6b.13  extra chart types: donut + horizontal bar ----------------- */
+.chart .track { fill: none; stroke: var(--rule); stroke-width: 14; }
+.chart .seg { fill: none; stroke-width: 14; stroke-linecap: butt; }
+.chart .seg.s1 { stroke: var(--c1); } .chart .seg.s2 { stroke: var(--c2); }
+.chart .seg.s3 { stroke: var(--c3); } .chart .seg.s4 { stroke: var(--c4); } .chart .seg.s5 { stroke: var(--c5); }
+.chart .center-num { fill: var(--ink-strong); font-family: var(--ff-serif); font-size: 19px; }
+
+
+/* ============================================================================
+   7. UTILITIES
+   ========================================================================= */
+
+.u-muted  { color: var(--ink-soft); }
+.u-faint  { color: var(--ink-faint); }
+.u-accent { color: var(--acc); }
+.u-mono   { font-family: var(--ff-mono); }
+.u-serif  { font-family: var(--ff-serif); }
+.u-no-mt  { margin-top: 0 !important; }
+.u-no-mb  { margin-bottom: 0 !important; }
+.u-nowrap { white-space: nowrap; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+
+/* ============================================================================
+   8. PRINT — collapse to paper regardless of theme
+   ========================================================================= */
+
+@media print {
+  :root {
+    --bg-page: #fff; --bg-surface: #fafaf7; --bg-inset: #f3f2ed; --bg-code: #f6f5ef; --bg-code-inline: #f3f2ed;
+    --ink: #1a1814; --ink-strong: #000; --ink-soft: #4a4538; --ink-faint: #6b6452; --ink-dim: #8a8270;
+    --rule: #d4cfc2; --rule-soft: #e6e2d6; --rule-strong: #b5af9f;
+  }
+  body { font-size: 11pt; }
+  .docshell { display: block; height: auto; overflow: visible; }
+  .sidebar, .toc, .topbar, .dotrail, .drawer, .drawer-scrim, .progress-track, .doc-search, .code-copy { display: none !important; }
+  .doc-scroll { overflow: visible; }
+  .doc { max-width: none; padding: 0; }
+  a { color: var(--ink-strong); text-decoration-color: var(--ink-faint); }
+  .fresh-stamp { page-break-inside: avoid; }
+  h1, h2, h3 { page-break-after: avoid; }
+  pre, .flow, .compare, .callout, .figure, .code, .workflow { page-break-inside: avoid; }
+}
+
+</style>
+</head>
+<body>
+
+<div class="docshell shell--longread" data-frame>
+  <header class="topbar">
+    <span class="crumb">Splits &middot; research</span>
+    <span style="flex:1"></span>
+    <button class="iconbtn" data-theme-toggle aria-label="Toggle theme">&#9680;</button>
+  </header>
+  <div class="main">
+    <div class="doc-scroll" data-doc-scroll>
+      <article class="doc is-wide">
+        <h1>Sharing one zone of a screen on a call</h1>
+        <p class="lede">You want to share a section of an ultrawide, tied to the zone layouts, instead of the whole screen. Researched 30 October 2026 with three web-research agents. The tested part of this is small, and the report says exactly which.</p>
+
+        <div class="callout good"><div class="callout-label">Recommendation</div>
+          <p><b>Build a zone mirror window.</b> Splits shows a live copy of one zone in a window of its own, and you share <i>that window</i> in the call. Every call app can share a window, so it works in Zoom, Teams, Meet, Slack and Webex alike. This is the same trick as the Windows tool you remembered, which is called <b>Region to Share</b>. Nothing else covers Teams, Meet or Slack, because they have no region share of their own.</p></div>
+
+        <section>
+          <h2>What the call apps do themselves</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>App</th><th>Share part of a screen on Mac?</th><th>Evidence</th></tr></thead>
+            <tbody>
+              <tr><td class="u-nowrap">Zoom</td><td>Yes: Share Screen, Advanced, Portion of Screen. A green frame you drag and resize. Mac users report it as unreliable, with the frame not resizing since 2024 and odd screen detection on Tahoe in October 2025.</td><td><span class="pill warn">forums and university guides</span></td></tr>
+              <tr><td class="u-nowrap">Webex</td><td>Yes, with a movable frame. Not available when Webex uses the Mac system picker.</td><td><span class="pill good">vendor page</span></td></tr>
+              <tr><td class="u-nowrap">Teams</td><td>No. Users ask for it on Microsoft's forum and use third-party tools.</td><td><span class="pill warn">forum</span></td></tr>
+              <tr><td class="u-nowrap">Google Meet</td><td>Nothing found. Shares a tab, window or screen.</td><td><span class="pill muted">not found</span></td></tr>
+              <tr><td class="u-nowrap">Slack huddles</td><td>Nothing found. Screen, window or app.</td><td><span class="pill muted">not found</span></td></tr>
+              <tr><td class="u-nowrap">FaceTime</td><td>No region; can share several windows.</td><td><span class="pill warn">search summary</span></td></tr>
+            </tbody></table></div>
+          <p>Zoom and Webex already have a frame, but a mirror window still adds value there: it is the same on every app, and it follows your zone layouts instead of needing to be dragged each time.</p>
+        </section>
+
+        <section>
+          <h2>Prior art</h2>
+          <ul>
+            <li><b>Region to Share</b> (Windows 11, free): you size its window over the area you want, it mirrors that region, and you share it as a window in Teams, Webex and similar. This is almost certainly the tool you remembered. An open-source equivalent is <code>tom-englert/RegionToShare</code>.</li>
+            <li><b>Mac mirror-a-region apps now exist</b>: Zone Share, ZoneShare, RegionMirror, Screenslice and the open-source <code>virtual-screen</code>. ZoneShare offers an exact-pixel or aspect-ratio frame, blur for sensitive apps, annotation, hotkeys and a hidden mode, and is freemium. One App Store reviewer says Zone Share fails on Teams under macOS 15.6.</li>
+            <li><b>DeskPad</b> (open source virtual monitor): you drag windows onto it and share it. That conflicts with zone layouts, because the windows have to move.</li>
+            <li><b>OBS with Virtual Camera</b>: forum reports of about 5 seconds of delay in Zoom and blurry output on Apple Silicon. Viewers see a webcam tile, not a screen share.</li>
+            <li><b>No window manager does this.</b> A search of the common macOS window managers found nothing. That is likely, not proven, and not every one was checked individually. Tying zones to sharing looks unoccupied.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>Technical options</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Approach</th><th>What the call app sees</th><th>Verdict</th></tr></thead>
+            <tbody>
+              <tr><td><b>A. Mirror window</b> (ScreenCaptureKit region capture shown in a window)</td><td>An ordinary window with a title such as "Splits: left third"</td><td><span class="pill good">Use this</span> Public APIs only. Low to medium effort.</td></tr>
+              <tr><td><b>B. Virtual display</b> (private <code>CGVirtualDisplay</code>)</td><td>A third "screen" in the screen picker</td><td><span class="pill warn">Fallback</span> Private API that can break in any macOS release; adds a display to the user's arrangement.</td></tr>
+              <tr><td><b>C. Virtual camera</b> (CoreMediaIO extension)</td><td>A camera tile, not a screen share</td><td><span class="pill bad">Skip</span> Needs Developer ID and notarisation; reports of activation failures on macOS 26.</td></tr>
+              <tr><td><b>D. Window-only filter</b> (<code>SCContentFilter(display:including:)</code>)</td><td>Same as A</td><td><span class="pill info">Add to A</span> Mirror only the windows inside the zone, so notifications and overlapping windows are never shared.</td></tr>
+            </tbody></table></div>
+        </section>
+
+        <section>
+          <h2>How it would work in Splits</h2>
+          <ol>
+            <li>Pick a zone (or, in infinite mode, the visible stretch of the row) and press a hotkey or menu item: "Share this zone".</li>
+            <li>Splits opens a mirror window and starts a ScreenCaptureKit stream with <code>sourceRect</code> set to the zone, sized in pixels, excluding the mirror window itself so it never shows a copy of itself.</li>
+            <li>You share that window in the call app. It can sit behind other windows or on another display; it must not be minimised.</li>
+            <li>Optional, high value for privacy: a "windows in this zone only" mode, which rebuilds the capture filter as the zone's windows change.</li>
+          </ol>
+          <div class="callout warn"><div class="callout-label">Things to design for</div>
+            <ul>
+              <li><b>Permission.</b> Screen Recording, and macOS 15 and later asks again about monthly. A system picker may reduce the prompts (anecdote), but it fits a fixed zone poorly.</li>
+              <li><b>You see more than they do.</b> Viewers see the zone, you see the whole screen, so the zone's edge needs to be visible to you (a thin outline overlay).</li>
+              <li><b>No audio</b> through the mirror, and clicks on the mirror do nothing; you work in the real zone.</li>
+              <li><b>Retina scale.</b> <code>sourceRect</code> is in points and output is in pixels; get it wrong and the share blurs.</li>
+            </ul></div>
+        </section>
+
+        <section>
+          <h2>What is verified and what is not</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Claim</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>Region to Share is the Windows precedent and works by mirroring to a window</td><td><span class="pill warn">from search results, repo not opened</span></td></tr>
+              <tr><td>Teams has no region share; Webex and Zoom do</td><td><span class="pill warn">Webex vendor page; others secondary</span></td></tr>
+              <tr><td><code>sourceRect</code> and display filters with chosen windows exist in ScreenCaptureKit</td><td><span class="pill good">Apple WWDC22 session 10155</span></td></tr>
+              <tr><td>Apple says an occluded or off-screen window still delivers full content to a window capture; a minimised one pauses</td><td><span class="pill warn">Apple session, via a summary</span></td></tr>
+              <tr><td>Zoom, Teams, Meet and Slack share a covered mirror window correctly on macOS 26</td><td><span class="pill bad">not verified for any of them</span></td></tr>
+              <tr><td>Splits can run the capture on this Mac</td><td><span class="pill bad">not yet: the signed build lacks Screen Recording permission</span></td></tr>
+              <tr><td>Latency and CPU on a 5120x1440 display</td><td><span class="pill bad">not measured</span></td></tr>
+            </tbody></table></div>
+          <p>A prototype is written (<code>RegionMirror.swift</code> and a <code>--mirror-test</code> mode). It captures the left third of the main display into a window, then captures that window the way a call app would, plain and with another window covering it. It has not run yet because the permission above is missing.</p>
+        </section>
+
+        <section>
+          <h2>Decisions for you</h2>
+          <ol>
+            <li>Grant Splits Screen Recording (menu bar, "Show window titles from other Spaces&hellip;", then restart Splits), so the prototype can be tested.</li>
+            <li>Confirm scope for a first version: one zone at a time, mirror window, hotkey and menu item, outline overlay. Windows-in-zone-only filtering as the second step.</li>
+            <li>Which call app matters most to test first? Teams has the least native help and the one anecdotal failure report.</li>
+          </ol>
+        </section>
+      </article>
+    </div>
+  </div>
+</div>
+
+<script>
+/* explainer.js — v3 Clawdia documentation system interactions.
+   Wires: theme toggle, scroll-spy, progress bar, in-page nav,
+   nav filter, code copy, tabs, sortable tables.
+   Vanilla JS, no dependencies. Linked from every HTML doc.   */
+(function () {
+  'use strict';
+
+  function themeIcon(theme) {
+    if (theme === 'light') {
+      return '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  }
+
+  function currentTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  }
+
+  function syncThemeButtons() {
+    var theme = currentTheme();
+    document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+      var icon = btn.querySelector('[data-theme-icon]');
+      var label = btn.querySelector('[data-theme-label]');
+      if (icon) icon.innerHTML = themeIcon(theme);
+      if (label) label.textContent = theme === 'light' ? 'Light' : 'Dark';
+    });
+  }
+
+  function wireTheme() {
+    var saved = null;
+    try { saved = localStorage.getItem('ccdocs-theme'); } catch (e) {}
+    if (saved === 'light' || saved === 'dark') {
+      document.documentElement.setAttribute('data-theme', saved);
+    }
+    syncThemeButtons();
+    document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var next = currentTheme() === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('ccdocs-theme', next); } catch (e) {}
+        syncThemeButtons();
+      });
+    });
+  }
+
+  function wireFrame(frame) {
+    var scroller = frame.querySelector('[data-doc-scroll]');
+    // Page mode (CSS 4d): the shell is the page, so the window scrolls, not .doc-scroll.
+    var pageMode = !!scroller && getComputedStyle(scroller).overflowY === 'visible';
+    var root = document.scrollingElement || document.documentElement;
+    function viewTop() { return pageMode ? 0 : scroller.getBoundingClientRect().top; }
+    function scrollPos() { return pageMode ? root.scrollTop : scroller.scrollTop; }
+    function scrollMax() {
+      return pageMode ? root.scrollHeight - window.innerHeight : scroller.scrollHeight - scroller.clientHeight;
+    }
+    var links = Array.from(frame.querySelectorAll('[data-target]'));
+    var sections = Array.from(frame.querySelectorAll('[data-section]'));
+    var progress = frame.querySelector('[data-progress]');
+
+    links.forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        var key = a.getAttribute('data-target');
+        var sec = sections.find(function (s) { return s.getAttribute('data-section') === key; });
+        if (sec && scroller) {
+          var top = sec.getBoundingClientRect().top - viewTop() + scrollPos() - 12;
+          (pageMode ? window : scroller).scrollTo({ top: top, behavior: 'smooth' });
+        }
+      });
+    });
+
+    function setActive(key) {
+      links.forEach(function (a) {
+        if (a.getAttribute('data-target') === key) a.setAttribute('data-active', '');
+        else a.removeAttribute('data-active');
+      });
+    }
+
+    function onScroll() {
+      if (!scroller) return;
+      if (progress) {
+        var max = scrollMax();
+        progress.style.width = (max > 0 ? (scrollPos() / max) * 100 : 0) + '%';
+      }
+      var base = viewTop();
+      var cur = sections.length ? sections[0].getAttribute('data-section') : null;
+      sections.forEach(function (s) {
+        if (s.getBoundingClientRect().top - base <= 90) cur = s.getAttribute('data-section');
+      });
+      if (cur) setActive(cur);
+    }
+    if (scroller) {
+      (pageMode ? window : scroller).addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+    }
+
+    var search = frame.querySelector('[data-search]');
+    if (search) {
+      var items = Array.from(frame.querySelectorAll('[data-nav-item]'));
+      var nores = frame.querySelector('[data-noresults]');
+      search.addEventListener('input', function () {
+        var q = search.value.trim().toLowerCase();
+        var shown = 0;
+        items.forEach(function (it) {
+          var match = !q || it.textContent.toLowerCase().includes(q);
+          it.hidden = !match;
+          if (match) shown += 1;
+        });
+        if (nores) nores.style.display = shown ? 'none' : 'block';
+      });
+    }
+
+    frame.querySelectorAll('[data-copy]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var wrap = btn.closest('.code');
+        var pre = wrap ? wrap.querySelector('pre') : null;
+        var text = pre ? pre.innerText : '';
+        var label = btn.querySelector('[data-copy-label]');
+        var old = label ? label.textContent : '';
+        function done() {
+          btn.setAttribute('data-copied', '');
+          if (label) label.textContent = 'Copied';
+          setTimeout(function () {
+            btn.removeAttribute('data-copied');
+            if (label) label.textContent = old;
+          }, 1400);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(done);
+        } else {
+          done();
+        }
+      });
+    });
+
+    frame.querySelectorAll('.tabs').forEach(function (tabs) {
+      var btns = Array.from(tabs.querySelectorAll('.tab'));
+      var panels = Array.from(tabs.querySelectorAll('.tab-panel'));
+      btns.forEach(function (b, i) {
+        b.addEventListener('click', function () {
+          btns.forEach(function (x) { x.removeAttribute('data-active'); });
+          panels.forEach(function (x) { x.removeAttribute('data-active'); });
+          b.setAttribute('data-active', '');
+          if (panels[i]) panels[i].setAttribute('data-active', '');
+        });
+      });
+    });
+
+    frame.querySelectorAll('table').forEach(function (tbl) {
+      var ths = Array.from(tbl.querySelectorAll('thead th[data-sort]'));
+      ths.forEach(function (th) {
+        th.addEventListener('click', function () {
+          var tbody = tbl.querySelector('tbody');
+          if (!tbody) return;
+          var rows = Array.from(tbody.querySelectorAll('tr'));
+          var dir = th.getAttribute('data-dir') === 'asc' ? 'desc' : 'asc';
+          ths.forEach(function (o) { o.removeAttribute('data-dir'); });
+          th.setAttribute('data-dir', dir);
+          var col = Array.from(th.parentNode.children).indexOf(th);
+          var numeric = th.getAttribute('data-sort') === 'num';
+          rows.sort(function (a, b) {
+            var x = a.children[col] ? a.children[col].textContent.trim() : '';
+            var y = b.children[col] ? b.children[col].textContent.trim() : '';
+            if (numeric) {
+              x = parseFloat(x.replace(/[^0-9.\-]/g, '')) || 0;
+              y = parseFloat(y.replace(/[^0-9.\-]/g, '')) || 0;
+              return dir === 'asc' ? x - y : y - x;
+            }
+            return dir === 'asc' ? x.localeCompare(y) : y.localeCompare(x);
+          });
+          rows.forEach(function (r) { tbody.appendChild(r); });
+        });
+      });
+    });
+  }
+
+  /* Contract validation (GH #248). The reader shell is silently, totally broken
+     when its markup violates the data-frame / .doc-scroll contract: a .docshell
+     without [data-frame] is never wired, and a [data-frame] without a
+     [data-doc-scroll] descendant has no scroll container at all (.docshell clips
+     everything), so the page cannot be scrolled past one viewport — with zero
+     console feedback. Turn that silent failure into a loud, actionable error. */
+  function validateContract() {
+    var PREFIX = '[explainer.js contract]';
+    document.querySelectorAll('.docshell').forEach(function (shell) {
+      if (!shell.hasAttribute('data-frame') && !shell.querySelector('[data-frame]')) {
+        console.error(PREFIX + ' a .docshell is missing the required data-frame ' +
+          'attribute. explainer.js only wires scroll-spy, the reading-progress bar, ' +
+          'and in-page nav for [data-frame] shells, so this shell has NO ' +
+          'interactivity. Add data-frame to the .docshell (see docs/explainers/' +
+          '_TEMPLATE.html).', shell);
+      }
+    });
+    document.querySelectorAll('[data-frame]').forEach(function (frame) {
+      if (!frame.querySelector('[data-doc-scroll]')) {
+        console.error(PREFIX + ' a [data-frame] shell has no [data-doc-scroll] ' +
+          'element. .docshell sets overflow:hidden and delegates all scrolling to ' +
+          '.doc-scroll[data-doc-scroll]; with none present the page CANNOT be ' +
+          'scrolled past one viewport and content is clipped and inaccessible. ' +
+          'Wrap the reading column in <div class="doc-scroll" data-doc-scroll> ' +
+          '(see docs/explainers/_TEMPLATE.html).', frame);
+      }
+      var sections = Array.from(frame.querySelectorAll('[data-section]'));
+      var targets = Array.from(frame.querySelectorAll('[data-target]'));
+      if (sections.length && !targets.length) {
+        console.error(PREFIX + ' a [data-frame] shell has ' + sections.length +
+          ' data-section block(s) but no [data-target] entries, so the right-hand ' +
+          'dot-rail is missing and its scroll-spy cannot run. Add a ' +
+          '<nav class="dotrail"> with one <a data-target="slug"> per section ' +
+          '(see docs/explainers/_TEMPLATE.html).', frame);
+      }
+      targets.forEach(function (a) {
+        var t = a.getAttribute('data-target');
+        var matched = sections.some(function (s) { return s.getAttribute('data-section') === t; });
+        if (!matched) {
+          console.error(PREFIX + ' a [data-target="' + t + '"] has no matching ' +
+            'data-section="' + t + '" element, so clicking it scrolls nowhere. Align ' +
+            'the dot-rail targets with the section slugs (see ' +
+            'docs/explainers/_TEMPLATE.html).', a);
+        }
+      });
+    });
+    document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+      if (!btn.querySelector('[data-theme-icon]')) {
+        console.error(PREFIX + ' a [data-theme-toggle] button has no [data-theme-icon] ' +
+          'child, so the theme button renders blank (the icon is injected into that ' +
+          'element). Add <span data-theme-icon></span> inside the button (see ' +
+          'docs/explainers/_TEMPLATE.html).', btn);
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    validateContract();
+    wireTheme();
+    document.querySelectorAll('[data-frame]').forEach(function (frame) {
+      wireFrame(frame);
+    });
+  });
+}());
+
+</script>
+</body>
+</html>
