@@ -20,9 +20,11 @@ jobs:
     steps:
       # Pinned to the commit of release v7.0.1, so a moved tag cannot change what runs here.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Show the macOS and Swift versions
+      - name: Show the macOS and Swift versions, and whether this is a virtual machine
         run: |
           sw_vers
           swift --version
+          echo "virtual machine: $(sysctl -n kern.hv_vmm_present), booted: $(sysctl -n kern.boottime)"
+          uptime
       - name: Build and run the self-test
         run: scripts/test.sh
